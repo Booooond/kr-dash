@@ -1,0 +1,3088 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>원화채권 통합 대시보드</title>
+<script>
+if('scrollRestoration' in history){ history.scrollRestoration='manual'; }
+window.addEventListener('load',function(){ window.scrollTo(0,0); });
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root{
+  --bg:#0b0f1a;--bg2:#151c2e;--sf:#111827;--sf2:#1a2235;--sf3:#222d42;--bd:#2a3550;
+  --tx:#e8ecf4;--tx2:#8b98b0;--tx3:#5c6b85;
+  --ac:#3b82f6;--acd:#1e40af;--gn:#10b981;--rd:#ef4444;--am:#f59e0b;--cy:#06b6d4;--pu:#8b5cf6;--pk:#ec4899;--og:#fb923c;
+  --up:#f87171;--dn:#60a5fa;
+  --ft:'DM Sans',sans-serif;--mn:'JetBrains Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--ft);background:var(--bg);color:var(--tx);min-height:100vh;-webkit-font-smoothing:antialiased}
+#loadStatus{margin:10px 14px 0}
+.load-wait{background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--tx2);display:flex;align-items:center;gap:10px;animation:pulse 1.4s ease-in-out infinite}
+.load-wait::before{content:'';width:14px;height:14px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-err{background:#5c2530;border:1px solid #8a3a48;border-radius:8px;padding:12px 16px;font-size:13px;color:#ffd9de;font-weight:600;line-height:1.5}
+.dq-warn{margin:10px 14px;padding:9px 14px;border-radius:8px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);font-size:12.5px;line-height:1.55;color:var(--tx)}
+.dq-warn .dq-hd{font-weight:700;color:var(--am);margin-bottom:3px}
+.dq-warn ul{margin:0;padding-left:18px}
+.dq-warn li{margin:1px 0}
+.dq-warn .dq-where{font-weight:600}
+.dq-warn .dq-st{color:var(--tx2)}
+.mkt-sum:empty{display:none}
+.tgl-btn{padding:3px 10px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx2);cursor:pointer;font-size:12px;font-family:var(--ft)}
+.tgl-btn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.chart-range{margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap}
+.chart-range .tgl-btn{padding:1px 7px;font-size:10.5px;border-radius:9px}
+.hd{background:linear-gradient(135deg,#0f1729,#162040);border-bottom:1px solid var(--bd);padding:14px 28px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+.hd:has(.disc[open]){z-index:400}
+.hd h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.hd .sub{font-size:11px;color:var(--tx3);margin-top:2px;font-family:var(--mn)}
+.disc{flex:0 0 auto;margin-left:12px}
+.disc>summary{list-style:none;cursor:pointer;display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:rgba(245,158,11,.08);font-size:11px;font-weight:600;color:var(--tx2);white-space:nowrap;user-select:none}
+.disc>summary::-webkit-details-marker{display:none}
+.disc>summary:hover,.disc[open]>summary{border-color:var(--am)}
+.disc>summary .disc-ic{color:var(--am)}
+.disc>summary .disc-cv{color:var(--tx3);font-size:9px;transition:transform .15s}
+.disc[open]>summary .disc-cv{transform:rotate(180deg)}
+.disc-body{position:absolute;top:calc(100% + 6px);right:0;width:min(380px,calc(100vw - 24px));background:var(--sf);border:1px solid var(--bd);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:12px 16px;z-index:200}
+.disc-body::before{content:'투자 유의 및 면책 고지';display:block;font-size:11px;font-weight:700;color:var(--am);margin-bottom:7px}
+.disc-body ul{margin:0;padding-left:16px;font-size:11px;line-height:1.7;color:var(--tx2)}
+.disc-body li{margin:3px 0}
+@media(max-width:640px){.disc>summary .disc-lbl{display:none}.disc>summary{padding:5px 8px}}
+.hd .st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--gn)}
+.hd .st::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--gn);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tabs{display:flex;gap:2px;padding:10px 28px 0;background:var(--bg);border-bottom:1px solid var(--bd);overflow-x:auto;position:sticky;top:0;z-index:100}
+.tab{padding:9px 18px;font-size:12.5px;font-weight:500;color:var(--tx3);cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;transition:all .2s;user-select:none;white-space:nowrap}
+.tab:hover{color:var(--tx2);background:var(--sf)}
+.tab.active{color:var(--ac);background:var(--sf);border-color:var(--bd);position:relative}
+.tab.active::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--ac)}
+.ct{padding:18px 28px 40px;max-width:1600px;margin:0 auto}
+.tp{display:none}.tp.active{display:block;animation:fi .25s}
+.src-note{margin-top:28px;padding-top:12px;border-top:1px solid var(--bd);font-size:11px;line-height:1.6;color:var(--tx3)}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-bottom:16px}
+.mc{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;transition:border-color .2s;cursor:default}
+.mc:hover{border-color:var(--acd)}
+.mc .lb{font-size:10.5px;color:var(--tx3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;font-weight:600}
+.mc .vl{font-size:26px;font-weight:700;font-family:var(--mn);line-height:1}
+.mc .un{font-size:13px;font-weight:400;color:var(--tx3)}
+.mc .dl{font-size:13px;font-weight:700;margin-top:7px;font-family:var(--mn);letter-spacing:-.3px}
+.mc .dl.up{color:var(--up)}.mc .dl.dn{color:var(--dn)}.mc .dl.nc{color:var(--tx3)}
+.cd{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:18px;margin-bottom:14px}
+.ct2{font-size:13.5px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mkt-sum{margin:0 0 12px;padding:9px 14px;border:1px solid var(--bd);border-radius:10px;background:linear-gradient(180deg,var(--sf2),var(--sf));display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;font-size:13px}
+.mkt-sum .mk-seg{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.mkt-sum .mk-k{color:var(--tx3);font-size:11px}
+.mkt-sum .mk-v{color:var(--tx);font-weight:600}
+.mkt-sum .mk-tag{font-size:11px;padding:1px 7px;border-radius:10px;background:var(--sf3);color:var(--tx2)}
+.mkt-sum .mk-up{color:var(--up)}
+.mkt-sum .mk-dn{color:var(--dn)}
+.mkt-sum .mk-sep{width:1px;height:16px;background:var(--bd)}
+.mkt-sum .mk-asof{margin-left:auto;color:var(--tx3);font-size:10.5px;white-space:nowrap}
+@media(max-width:768px){.mkt-sum{font-size:12px;gap:6px 10px}.mkt-sum .mk-asof{margin-left:0;width:100%}}
+.hp-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:1px 6px;border-radius:9px;background:var(--sf3);color:var(--tx2);cursor:pointer;vertical-align:middle;white-space:nowrap}
+.hp-badge.hi{background:rgba(245,158,11,.16);color:var(--am)}
+.hp-badge.lo{background:rgba(96,165,250,.16);color:var(--dn)}
+.hp-cell{cursor:pointer}
+#crSpTable td.sig-a{background:rgba(96,165,250,.22)}
+#crSpTable td.sig-b{background:rgba(248,113,113,.22)}
+.sig-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:8px;font-size:11px;color:var(--tx3)}
+.sig-legend>span{white-space:nowrap}
+.sig-key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sig-key.sig-a{background:rgba(96,165,250,.6)}
+.sig-key.sig-b{background:rgba(248,113,113,.6)}
+.cr-pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.cr-dd{position:relative}
+.cr-dd>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);color:var(--tx);font-size:12px;cursor:pointer;user-select:none;white-space:nowrap}
+.cr-dd>summary::-webkit-details-marker{display:none}
+.cr-dd>summary::after{content:'▾';color:var(--tx3);font-size:10px}
+.cr-dd[open]>summary{border-color:var(--ac)}
+.cr-dd-k{color:var(--tx3)}
+.cr-dd-panel{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:max-content;min-width:100%;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.cr-dd-panel label{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:12px;color:var(--tx);cursor:pointer;white-space:nowrap}
+.cr-dd-panel label:hover{background:var(--sf3)}
+.cr-dd-panel input{margin:0;accent-color:var(--ac)}
+.cr-dd-act{display:flex;gap:6px;padding:2px 2px 6px;margin-bottom:4px;border-bottom:1px solid var(--bd)}
+.cr-dd-act .tgl-btn{padding:1px 8px;font-size:11px;white-space:nowrap}
+.cr-sw{display:inline-block;width:12px;height:10px;border-radius:2px;flex:none}
+.cr-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;margin:0 0 6px}
+.cr-lg-i{display:inline-flex;align-items:center;gap:5px;padding:2px 0;border:0;background:none;color:#8b98b0;font:11px 'JetBrains Mono',monospace;cursor:pointer;white-space:nowrap}
+.cr-lg-i.off{opacity:.4;text-decoration:line-through}
+.cr-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--tx3);font-size:12px;pointer-events:none}
+.cr-empty[hidden]{display:none}
+.cur-cap{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:9px;background:var(--sf3);vertical-align:middle;white-space:nowrap}
+.cur-cap .cur-lbl{font-size:10px;font-weight:600;color:var(--tx3)}
+.cur-cap .cur-val{font-family:var(--mn);font-size:12px;font-weight:700;color:var(--tx)}
+.cur-cap .cur-un{font-size:10px;font-weight:500;color:var(--tx3);margin-left:1px}
+.asof{display:inline-flex;align-items:center;font-size:10px;padding:1px 6px;border-radius:8px;background:var(--sf3);color:var(--tx3);vertical-align:middle;white-space:nowrap;margin-left:6px}
+.asof.stale{background:rgba(245,158,11,.16);color:var(--am)}
+.stale-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--am);margin-left:5px;vertical-align:middle;cursor:help}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.g2>.cd,.g3>.cd{min-width:0}
+@media(max-width:1100px){.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+.tw{overflow-x:auto;border-radius:8px;border:1px solid var(--bd);margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{padding:9px 12px;font-size:10.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.5px;background:var(--sf2);border-bottom:2px solid var(--bd);white-space:nowrap}
+thead th.nm{text-align:right}
+tbody td{padding:8px 12px;border-bottom:1px solid rgba(42,53,80,.4);font-family:var(--mn);font-size:11.5px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(59,130,246,.05)}
+@media(max-width:768px){
+  thead th{padding:5px 7px;font-size:9.5px;letter-spacing:0;white-space:normal;word-break:keep-all}
+  tbody td{padding:4px 7px;font-size:10.5px}
+  td.tc{white-space:normal;word-break:keep-all}
+}
+.sc0{position:sticky;left:0;z-index:2}
+.sc1{position:sticky;z-index:2}
+thead .sc0,thead .sc1{background:var(--sf2)}
+tbody .sc0,tbody .sc1{background:var(--sf)}
+#fwdTable thead th,#fwdTable tbody td{padding:7px 10px;font-size:11px;white-space:nowrap}
+#fwdTable tbody td.nm{cursor:pointer}
+#fwdTable .fwd-rh{background:rgba(59,130,246,.13)!important}
+#fwdTable .fwd-ch{background:rgba(59,130,246,.13)!important}
+#fwdTable .fwd-cc{background:rgba(59,130,246,.32)!important;color:#fff;font-weight:700}
+#fwdTable tbody .sc0.fwd-rh,#fwdTable tbody .sc0.fwd-ch{background:linear-gradient(rgba(59,130,246,.13),rgba(59,130,246,.13)),var(--sf)!important}
+#fwdTable tbody .sc0.fwd-cc{background:linear-gradient(rgba(59,130,246,.32),rgba(59,130,246,.32)),var(--sf)!important}
+#fwdTable thead .sc0.fwd-ch{background:linear-gradient(rgba(59,130,246,.13),rgba(59,130,246,.13)),var(--sf2)!important}
+#fxChgTable thead th,#fxChgTable tbody td{padding:7px 10px;font-size:11px;white-space:nowrap}
+#kospiCapTable thead th,#kospiCapTable tbody td,#usCapTable thead th,#usCapTable tbody td{padding:7px 10px}
+#ktbTable .sc0,#finTable .sc0{min-width:48px}
+#crSpTable .sc0{min-width:100px}
+#crChgTable td:first-child{white-space:normal;line-height:1.3;min-width:38px;max-width:52px}
+#crChgTable th.nm,#crChgTable td.nm{min-width:28px;padding-left:5px;padding-right:5px}
+#crChgTable th,#crChgTable td{padding-left:6px;padding-right:6px}
+#fwdTable .sc0{min-width:52px}
+#fxChgTable .sc0{min-width:90px}
+#kospiCapTable .sc0,#usCapTable .sc0{min-width:76px}
+td.tc{font-family:var(--ft)!important;text-align:center}
+td.nm{text-align:right}
+td.ps{color:var(--up);font-weight:600}
+td.ng{color:var(--dn);font-weight:600}
+td.sp{font-weight:600}
+.ch{position:relative;width:100%;height:250px}
+.ch.lg{height:290px}
+.ch canvas{display:block;width:100%!important;height:100%!important}
+.cd.cdfill{display:flex;flex-direction:column}
+.cd.cdfill .ch{flex:1 1 auto;height:auto;min-height:250px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.3px}
+.badge-gn{background:rgba(16,185,129,.15);color:#10b981}
+.badge-am{background:rgba(245,158,11,.15);color:var(--am)}
+.badge-ac{background:rgba(59,130,246,.15);color:var(--ac)}
+.amt-plan{display:block;font-size:10px;font-weight:600;color:var(--tx2);margin-top:2px}
+.amt-plan.diff{color:var(--am)}
+.amt-plan.diff::before{content:"≠ ";font-weight:700}
+@media(min-width:769px){#auctionTable .mbr{display:none}}
+@media(max-width:768px){
+  #auctionTable thead th,#auctionTable tbody td{padding-left:3px;padding-right:3px}
+  #auctionTable thead th{font-size:9px!important}
+  #auctionTable tbody td{font-size:10px}
+  #auctionTable .amt-plan{font-size:9px}
+}
+@media(max-width:359px){
+  #auctionTable thead th,#auctionTable tbody td{padding-left:2px;padding-right:2px}
+  #auctionTable .amt-plan{white-space:normal}
+}
+.cover-avg{margin-bottom:12px}
+.cover-avg-cap{font-size:9.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
+.cover-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.chip{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:5px 10px;border-radius:6px;background:var(--sf2);border:1px solid var(--bd);font-size:11px}
+.chip .chip-k{color:var(--tx2);font-weight:500;white-space:nowrap}
+.chip .chip-v{color:var(--tx);font-weight:700;font-family:var(--mn)}
+.clegend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:12px;font-size:11px;color:var(--tx2)}
+.clegend .ci{display:inline-flex;align-items:center;gap:6px}
+.clegend .ci-bar{width:13px;height:11px;border-radius:3px;background:rgba(59,130,246,.55);border:1px solid rgba(99,160,255,.9)}
+.clegend .ci-line{width:16px;height:0;border-top:2px solid rgba(251,191,36,1)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:16px}
+.cal-hdr{background:var(--sf3);text-align:center;padding:9px 4px;font-size:11.5px;font-weight:700;color:var(--tx3);border-radius:4px;letter-spacing:.5px}
+.cal-hdr.sat{color:#7dd3fc}.cal-hdr.sun{color:#fca5a5}
+.cal-cell{min-height:115px;background:var(--sf2);border:1px solid var(--bd);border-radius:6px;padding:7px 6px;transition:border-color .2s;cursor:default}
+.cal-cell.empty{background:transparent;border-color:transparent}
+.cal-cell.weekend{background:rgba(0,0,0,.28);}
+.cal-cell.holiday{background:rgba(239,68,68,.07);}
+.cal-cell.has-auction{border-color:rgba(59,130,246,.55);border-width:1.5px}
+.cal-cell.has-done{border-color:rgba(16,185,129,.6);border-width:1.5px}
+.cal-cell.today{outline:2px solid var(--ac);outline-offset:-2px}
+.cal-cell.today .cal-date{color:var(--ac);font-weight:900}
+.cal-date{font-size:12.5px;font-weight:700;margin-bottom:4px;font-family:var(--mn)}
+.cal-date.sat{color:#7dd3fc}.cal-date.sun{color:#fca5a5}
+.cal-event{font-size:10px;padding:3px 6px;border-radius:3px;margin-top:3px;line-height:1.5;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-event.done{background:rgba(16,185,129,.18);color:#22c55e;border-left:2px solid #22c55e}
+.cal-event.sched{background:rgba(245,158,11,.14);color:#fbbf24;border-left:2px solid #f59e0b}
+.cal-event .rate{font-size:10px;color:#86efac;display:block;font-weight:700;letter-spacing:-.2px}
+.cal-event .split-flag{color:#f87171;font-weight:700}
+.cal-event .amt-flag{font-weight:800;font-size:10px;letter-spacing:-.5px;margin-left:1px}
+.cal-event .amt-flag.over{color:var(--up)}
+.cal-event .amt-flag.under{color:var(--dn)}
+.cal-hol{font-size:9px;color:#fca5a5;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.cal-bok{display:inline-block;font-size:8.5px;font-weight:700;color:#a78bfa;background:rgba(139,92,246,.18);border-radius:3px;padding:1px 4px;margin-top:1px;letter-spacing:.3px}
+@media(max-width:768px){
+  .cal-grid{gap:2px}
+  .cal-hdr{padding:5px 1px;font-size:9px;letter-spacing:0;border-radius:2px}
+  .cal-cell{min-height:40px;padding:4px 2px 3px;border-radius:3px;cursor:default}
+  .cal-cell.has-auction,.cal-cell.has-done{cursor:pointer}
+  .cal-date{font-size:12px;font-weight:700;margin-bottom:1px;text-align:center}
+  .cal-hol{display:none}
+  .cal-bok{font-size:6px;padding:0 2px;display:block;text-align:center;margin-top:1px}
+  .cal-event{display:none}
+  .cal-cell.has-done::after{content:'●';display:block;text-align:center;font-size:8px;color:#22c55e;line-height:1;margin-top:2px}
+  .cal-cell.has-auction::after{content:'●';display:block;text-align:center;font-size:8px;color:#fbbf24;line-height:1;margin-top:2px}
+  .cal-cell.has-ind{cursor:pointer}
+  .cal-cell.has-ind::after{content:'●';display:block;text-align:center;font-size:8px;color:#fbbf24;line-height:1;margin-top:2px}
+  .cal-cell.has-ind.aux-only::after{color:#64748b}
+  .ind-up-vals{font-size:10px}
+  .ind-up-vals .lbl,.ind-up-vals .fc{display:none}
+  .ind-up-vals>div:not(.av-line){display:none}
+  .ind-up-vals .av{font-size:11px;padding:1px 6px}
+  .ind-up-row .ind-up-sub{white-space:normal;overflow:visible}
+  .ind-up-row{flex-wrap:wrap;row-gap:3px}
+  .ind-up-row .ind-up-main{flex:1 1 auto;min-width:0}
+  .ind-up-row .ind-up-vals{margin-left:auto}
+}
+.cal-cell.has-ind{border-color:rgba(245,158,11,.5);border-width:1.5px}
+.cal-cell.has-ind.aux-only{border-color:rgba(100,116,139,.5)}
+.cal-event.ind{background:rgba(245,158,11,.14);color:#fbbf24;border-left:2px solid #f59e0b;cursor:pointer;white-space:normal}
+.cal-event.ind.aux{background:rgba(100,116,139,.15);color:#cbd5e1;border-left-color:#64748b}
+.cal-event.ind .ind-time{font-size:9px;color:var(--tx3);font-weight:600;letter-spacing:-.2px}
+.cal-event.ind .ind-per{display:inline-block;margin-left:4px;font-size:10px;font-weight:800;padding:0 5px;border-radius:3px;background:rgba(245,158,11,.26);color:#fcd34d;vertical-align:middle}
+.cal-event.ind .ind-xf{display:inline-block;margin-left:4px;font-size:10px;font-weight:800;padding:0 5px;border-radius:3px;background:rgba(56,189,248,.24);color:#7dd3fc;vertical-align:middle;letter-spacing:.2px}
+.cal-event.ind .ind-stage{display:inline-block;margin-left:4px;font-size:8px;font-weight:600;color:var(--tx3);vertical-align:middle;opacity:.85}
+.cal-event.ind .ind-stage.fix{color:#86efac}
+.cal-tooltip .tt-xf,.ind-up-name .up-xf{display:inline-block;font-size:10px;font-weight:800;padding:0 5px;border-radius:3px;background:rgba(56,189,248,.2);color:#7dd3fc;vertical-align:middle;letter-spacing:.2px}
+.cal-tooltip .tt-per{color:#fcd34d!important;font-weight:700}
+.cal-tooltip .tt-stage,.ind-up-name .up-stage{display:inline-block;font-size:9.5px;font-weight:600;color:var(--tx3);vertical-align:middle}
+.cal-tooltip .tt-stage.fix,.ind-up-name .up-stage.fix{color:#86efac}
+.ind-up-dday{display:flex;flex-direction:column;gap:2px;align-items:center;min-width:48px}
+.ind-up-dday .up-md{font-family:var(--mn);font-size:12px;font-weight:800;color:var(--tx2)}
+.ind-up-dday .up-dd{font-size:9.5px;font-weight:700;color:var(--tx3)}
+.ind-up-dday .up-dd.soon{color:#fbbf24}
+.ind-up-dday .up-done{font-size:9px;font-weight:700;color:#6ee7b7;background:rgba(16,185,129,.18);border-radius:3px;padding:0 5px}
+.ind-up-row.done{border-left-color:#22c55e}
+.ci-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.ind-up{display:flex;flex-direction:column;gap:6px}
+.ind-up-empty{font-size:12px;color:var(--tx3);padding:12px;text-align:center}
+.ind-up-row{display:flex;align-items:center;gap:11px;padding:8px 11px;background:var(--sf2);border:1px solid var(--bd);border-radius:6px;border-left:3px solid #64748b}
+.ind-up-row.tracked{border-left-color:#f59e0b}
+.ind-up-main{flex:1;min-width:0}
+.ind-up-name{font-size:12.5px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ind-up-sub{font-size:10.5px;color:var(--tx3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ind-up-vals{font-family:var(--mn);font-size:11px;color:var(--tx2);text-align:right;white-space:nowrap;line-height:1.5}
+.ind-up-vals .fc{color:#86efac;font-weight:700}
+.ind-up-vals .lbl{color:var(--tx3);font-size:9.5px}
+.av-line{white-space:nowrap}
+.ind-up-vals .av{display:inline-block;font-weight:800;font-size:12.5px;color:#bbf7d0;background:rgba(16,185,129,.18);border:1.5px solid #22c55e;border-radius:5px;padding:1px 8px;letter-spacing:-.2px}
+.ind-up-vals .pv{color:var(--tx3)}
+.ind-up-vals .arr{color:#22c55e;margin:0 5px;font-weight:800}
+.cal-event.ind .ind-actual{display:block;width:fit-content;margin-top:3px;font-weight:800;color:#bbf7d0;background:rgba(16,185,129,.2);border:1px solid #22c55e;border-radius:4px;padding:0 5px;font-size:10px;letter-spacing:-.2px}
+.cal-tooltip .tt-actual{display:inline-block;font-family:var(--mn);font-weight:800;color:#bbf7d0;background:rgba(16,185,129,.18);border:1.5px solid #22c55e;border-radius:5px;padding:0 8px}
+.cal-tooltip{position:fixed;background:var(--sf3);border:1px solid var(--bd);border-radius:10px;padding:12px 16px;font-size:12px;line-height:1.65;z-index:9999;pointer-events:none;min-width:210px;max-width:290px;box-shadow:0 6px 24px rgba(0,0,0,.55);display:none}
+.cal-tooltip .tt-type{font-weight:700;font-size:13px;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
+.cal-tooltip .tt-done .tt-type{color:#22c55e}
+.cal-tooltip .tt-sched .tt-type{color:#fbbf24}
+.cal-tooltip .tt-row{display:flex;justify-content:space-between;gap:12px;margin-top:2px}
+.cal-tooltip .tt-lbl{color:var(--tx3);font-size:11px}
+.cal-tooltip .tt-val{font-family:var(--mn);color:var(--tx);font-size:11.5px}
+.cal-tooltip .tt-rate{color:#86efac;font-weight:700}
+.cal-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:none}
+.cal-sheet-bg.show{display:block}
+.cal-tooltip.sheet{position:fixed;left:0!important;right:0;top:auto!important;bottom:0;width:100%;max-width:100%;min-width:0;max-height:78vh;flex-direction:column;padding:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(0,0,0,.6);pointer-events:auto;overflow:hidden;animation:sheetUp .22s ease}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.cal-tooltip .tt-sheet-head{position:relative;display:flex;align-items:center;justify-content:center;padding:15px 46px 12px;border-bottom:1px solid var(--bd);flex:0 0 auto}
+.cal-tooltip .tt-grab{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:38px;height:4px;border-radius:3px;background:var(--bd)}
+.cal-tooltip .tt-sheet-title{font-weight:700;font-size:14px;color:var(--tx)}
+.cal-tooltip .tt-sheet-x{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:none;border-radius:8px;background:var(--bg2);color:var(--tx2);font-size:15px;cursor:pointer;line-height:1}
+.cal-tooltip .tt-sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 18px calc(18px + env(safe-area-inset-bottom));flex:1 1 auto}
+.cal-tooltip.sheet .tt-done + .tt-done,.cal-tooltip.sheet .tt-sched + .tt-sched,.cal-tooltip.sheet .tt-done + .tt-sched,.cal-tooltip.sheet .tt-sched + .tt-done{margin-top:14px;padding-top:14px;border-top:1px solid var(--bd)}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="hd">
+  <div>
+    <h1>원화채권 통합 대시보드</h1>
+    <div class="sub">데이터: 2026-12-24 &nbsp;|&nbsp; 생성: 2026-12-25 13:04</div>
+  </div>
+  <details class="disc">
+    <summary><span class="disc-ic">⚠️</span><span class="disc-lbl">면책 고지</span><span class="disc-cv">▼</span></summary>
+    <div class="disc-body">
+      <ul>
+        <li>본 화면의 모든 데이터는 정보 제공만을 목적으로 하며, 그 정확성·완전성·적시성을 보장하지 않습니다. 데이터는 실시간이 아닐 수 있으며 지연·오류·결손이 포함될 수 있습니다.</li>
+        <li>본 화면은 특정 종목·상품에 대한 투자 권유나 매매 방향 제시가 아닙니다.</li>
+        <li>본 자료를 근거로 한 투자 판단의 결과와 책임은 전적으로 투자자 본인에게 귀속됩니다.</li>
+        <li>본 화면은 개인적 참고 목적으로만 제공되며 상업적 용도가 아닙니다. 본 화면 또는 그 데이터를 상업적 목적으로 이용·복제·재배포할 경우 관련 법적 책임이 발생할 수 있습니다.</li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+
+<div id="staleWarn"></div>
+<div id="mktSummary" class="mkt-sum"></div>
+<div id="loadStatus"><div class="load-wait">데이터를 불러오는 중…</div></div>
+<div class="tabs" role="tablist">
+  <div class="tab active" role="tab" tabindex="0" aria-selected="true" data-tab="t1">📈 국고채 수익률</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t2">📊 크레딧 스프레드</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t3">🔄 IRS / CRS</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t4">💱 FX / 선물</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t5">📉 시장 지표</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t7">🇰🇷 한국 주요 지표</div>
+  <div class="tab" role="tab" tabindex="0" aria-selected="false" data-tab="t6">🏛️ 입찰 정보 (12월)</div>
+</div>
+<div class="ct">
+
+<div class="tp active" id="t1">
+  <div id="t1-cards" class="ms"></div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">국고채 수익률 곡선</div>
+      <div class="ch"><canvas id="cKtbCurve"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">통안채 vs 국고채 수익률 비교</div>
+      <div class="ch"><canvas id="cFinCurve"></canvas></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct2">기준금리 · 국고채 추이</div>
+    <div class="ch lg"><canvas id="cKtbTrend"></canvas></div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">10Y-3Y 스프레드 추이 <span class="hp-slot" data-hpkey="s103" data-hpname="10Y-3Y 스프레드"></span></div>
+      <div class="ch"><canvas id="cSpread1"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">30Y-10Y 스프레드 추이 <span class="hp-slot" data-hpkey="s3010" data-hpname="30Y-10Y 스프레드"></span></div>
+      <div class="ch"><canvas id="cSpread3010"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">기준금리 대비 3Y 스프레드 추이 <span class="hp-slot" data-hpkey="s3b" data-hpname="기준금리 대비 3Y"></span></div>
+      <div class="ch"><canvas id="cSpread3b"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">기준금리 대비 10Y 스프레드 추이 <span class="hp-slot" data-hpkey="s10b" data-hpname="기준금리 대비 10Y"></span></div>
+      <div class="ch"><canvas id="cSpread10b"></canvas></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct2">국고채 수익률 테이블 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw"><table id="ktbTable">
+      <thead><tr>
+        <th class="sc0">만기</th><th class="nm sc1" style="white-space:nowrap">현재(%)</th>
+        <th class="nm">1D</th><th class="nm">1W</th><th class="nm">MTD</th>
+        <th class="nm">QTD</th><th class="nm">6M</th><th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">통안채 수익률 테이블 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw"><table id="finTable">
+      <thead><tr>
+        <th class="sc0">만기</th><th class="nm sc1" style="white-space:nowrap">현재(%)</th>
+        <th class="nm">1D</th><th class="nm">1W</th><th class="nm">MTD</th>
+        <th class="nm">QTD</th><th class="nm">6M</th><th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="tp" id="t2">
+  <div id="t2-cards" class="ms"></div>
+  <div class="cd">
+    <div class="ct2">크레딧 스프레드 추이</div>
+    <div class="cr-pick" id="crPick"></div>
+    <div class="cr-legend" id="crLegend"></div>
+    <div class="ch lg"><canvas id="cCrTrend"></canvas><div class="cr-empty" id="crEmpty" hidden>크레딧과 테너를 하나 이상 고르세요</div></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">발행자별 YTM 커브 비교 (현재)</div>
+    <div class="ch lg"><canvas id="cCrCurve"></canvas></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">크레딧 스프레드 매트릭스 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw" style="overflow-x:auto"><table id="crSpTable">
+      <thead><tr>
+        <th class="sc0">발행자</th>
+        <th class="nm">6M</th><th class="nm">1Y</th><th class="nm">1.5Y</th>
+        <th class="nm">2Y</th><th class="nm">3Y</th><th class="nm">5Y</th>
+        <th class="nm">7Y</th><th class="nm">10Y</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="sig-legend">
+      <span><span class="sig-key sig-a"></span>되돌림 신호(축소 기대)</span>
+      <span><span class="sig-key sig-b"></span>확대 경보(추가 확대 위험)</span>
+      <span>3Y 이하 · z-score(1개월·3개월·6개월·1년) 기준</span>
+      <span>매매 권유 아님</span>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct2">발행자별 스프레드 변동분 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw" style="overflow-x:auto"><table id="crChgTable">
+      <thead><tr>
+        <th>발행자</th><th>테너</th><th class="nm">현재</th>
+        <th class="nm">1D</th><th class="nm">1W</th>
+        <th class="nm">MTD</th><th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="tp" id="t3">
+  <div id="t3-cards" class="ms"></div>
+  <div class="cd">
+    <div class="ct2">IRS / CRS 스팟 커브</div>
+    <div class="ch lg"><canvas id="cIrsCurve"></canvas></div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">IRS 단기 구간 추이</div>
+      <div class="ch"><canvas id="cIrsTrend1"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">IRS 중장기 구간 추이</div>
+      <div class="ch"><canvas id="cIrsTrend2"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">본드스왑스프레드 단기 구간 추이</div>
+      <div class="ch"><canvas id="cBswTrend1"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">본드스왑스프레드 중장기 구간 추이</div>
+      <div class="ch"><canvas id="cBswTrend2"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">통안채 스왑스프레드 추이</div>
+      <div class="ch"><canvas id="cMsbBsw2y"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">통안채 − 국고채 스프레드 추이</div>
+      <div class="ch"><canvas id="cMsbKtb2y"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd cdfill">
+      <div class="ct2">CD91D / KOFR / 기준금리 추이</div>
+      <div class="ch"><canvas id="cCdKofr"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">IRS FWD 매트릭스 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: %</span></div>
+      <div class="tw" style="overflow-x:auto"><table id="fwdTable">
+        <thead><tr>
+          <th class="sc0">만기↓<br>스타트→</th>
+          <th class="nm">3M</th><th class="nm">6M</th><th class="nm">9M</th>
+          <th class="nm">1Y</th><th class="nm">1.5Y</th><th class="nm">2Y</th>
+          <th class="nm">3Y</th><th class="nm">5Y</th><th class="nm">7Y</th><th class="nm">10Y</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct2">IRS 변동분 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw"><table id="irsChgTable">
+      <thead><tr>
+        <th>테너</th>
+        <th class="nm">현재(%)</th>
+        <th class="nm">1D</th>
+        <th class="nm">1W</th>
+        <th class="nm">MTD</th>
+        <th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">본드스왑스프레드 변동분 <span style="font-size:11px;font-weight:400;color:var(--tx3)">단위: bp</span></div>
+    <div class="tw"><table id="bswChgTable">
+      <thead><tr>
+        <th>테너</th>
+        <th class="nm">현재</th>
+        <th class="nm">1D</th>
+        <th class="nm">1W</th>
+        <th class="nm">MTD</th>
+        <th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="tp" id="t4">
+  <div id="t4-cards" class="ms"></div>
+  <div class="cd">
+    <div class="ct2">USD/KRW 환율 추이</div>
+    <div class="ch lg"><canvas id="cUsdKrw"></canvas></div>
+  </div>
+  <div class="cd">
+    <div class="ct2" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span>달러 대비 주요통화 강세/약세</span>
+      <span id="usdStrengthBtns" class="chart-range"></span>
+    </div>
+    <div id="cUsdStrengthWrap" class="ch lg"><canvas id="cUsdStrength"></canvas></div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">JPY/KRW 환율 추이 (100엔)</div>
+      <div class="ch"><canvas id="cJpyKrw"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">USD/JPY 환율 추이</div>
+      <div class="ch"><canvas id="cUsdJpy"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">CNH/KRW 환율 추이</div>
+      <div class="ch"><canvas id="cCnhKrw"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">USD/CNH 환율 추이</div>
+      <div class="ch"><canvas id="cUsdCnh"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">EUR/KRW 환율 추이</div>
+      <div class="ch"><canvas id="cEurKrw"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">EUR/USD 환율 추이</div>
+      <div class="ch"><canvas id="cEurUsd"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">USD/KRW FX SWAP 포인트 및 연환산 수익률 <span class="badge badge-gn">기준 26.12.24</span></div>
+      <div class="tw"><table>
+        <thead><tr>
+          <th>테너</th>
+          <th class="nm">스왑포인트(pip)</th>
+          <th class="nm">연환산 수익률(%)</th>
+        </tr></thead>
+        <tbody id="fxSwapRows"></tbody>
+      </table></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">국채선물 현황 <span class="badge badge-gn">기준 26.12.24</span></div>
+      <div class="tw"><table>
+        <thead><tr>
+          <th>종목</th>
+          <th class="nm">종가</th>
+          <th class="nm">미결제(계약)</th>
+          <th class="nm">저평가(틱)</th>
+        </tr></thead>
+        <tbody id="ktbFutRows"></tbody>
+      </table></div>
+      <div class="ct2" style="margin-top:12px">USD 선물 현황 <span class="badge badge-gn">기준 26.12.24</span></div>
+      <div class="tw"><table>
+        <thead><tr>
+          <th>종목</th>
+          <th class="nm">종가</th>
+          <th class="nm">베이시스(선-현, 원)</th>
+          <th class="nm">이론가대비(원)</th>
+        </tr></thead>
+        <tbody id="fxFutRows"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct2">국채 3년선물 추이 <span style="font-size:10.5px;font-weight:400;color:var(--tx3)">점선=분기 만기일 · 누적지표는 롤오버 효과 제거</span></div>
+    <div class="ch" style="height:160px"><canvas id="cKtb3yPrice"></canvas></div>
+    <div style="height:160px;padding:0 10px 4px"><canvas id="cKtb3yOI"></canvas></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">국채 10년선물 추이 <span style="font-size:10.5px;font-weight:400;color:var(--tx3)">점선=분기 만기일 · 누적지표는 롤오버 효과 제거</span></div>
+    <div class="ch" style="height:160px"><canvas id="cKtb10yPrice"></canvas></div>
+    <div style="height:160px;padding:0 10px 4px"><canvas id="cKtb10yOI"></canvas></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">USD/KRW 스팟 · 스왑포인트 변동분</div>
+    <div class="tw" style="overflow-x:auto"><table id="fxChgTable">
+      <thead><tr>
+        <th class="sc0">항목</th>
+        <th class="nm sc1">현재</th>
+        <th class="nm">1D</th>
+        <th class="nm">1W</th>
+        <th class="nm">MTD</th>
+        <th class="nm">YTD</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="tp" id="t5">
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">미국 주요 경제 지표</div>
+      <div class="tw"><table>
+        <thead><tr><th>지표</th><th class="nm">현재값</th><th>발표</th><th>비고</th></tr></thead>
+        <tbody id="usMacroRows"></tbody>
+      </table></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">글로벌 주요 가격</div>
+      <div class="tw"><table>
+        <thead><tr><th>지표</th><th class="nm">현재값</th><th>발표</th><th>전일비</th></tr></thead>
+        <tbody id="globalMacroRows"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">미국채 10Y-2Y 스프레드 추이 <span class="hp-slot" data-hpkey="us102" data-hpname="미국채 10Y-2Y 스프레드"></span></div>
+      <div class="ch"><canvas id="cUsSpread102"></canvas></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">미국채 30Y-10Y 스프레드 추이 <span class="hp-slot" data-hpkey="us3010" data-hpname="미국채 30Y-10Y 스프레드"></span></div>
+      <div class="ch"><canvas id="cUsSpread3010"></canvas></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">한국은행 기준금리 결정 이력 <span class="badge badge-gn">'25.1~</span></div>
+      <div class="tw"><table>
+        <thead><tr><th style="text-align:center">일자</th><th class="nm">기준금리</th><th style="text-align:center">결정</th><th style="text-align:center">비고</th></tr></thead>
+        <tbody><tr>
+          <td class="tc" style="text-align:center">26.11.26</td>
+          <td class="nm sp">3.25%</td>
+          <td style="color:var(--rd);font-weight:600;text-align:center">인상</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인상</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.10.22</td>
+          <td class="nm sp">3.00%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.08.27</td>
+          <td class="nm sp">3.00%</td>
+          <td style="color:var(--rd);font-weight:600;text-align:center">인상</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인상</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.07.16</td>
+          <td class="nm sp">2.75%</td>
+          <td style="color:var(--rd);font-weight:600;text-align:center">인상</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인상</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.05.28</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.04.10</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.02.26</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.01.15</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.11.27</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.10.23</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.08.28</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.07.10</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.05.29</td>
+          <td class="nm sp">2.50%</td>
+          <td style="color:var(--dn);font-weight:600;text-align:center">인하</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인하</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.04.17</td>
+          <td class="nm sp">2.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.02.25</td>
+          <td class="nm sp">2.75%</td>
+          <td style="color:var(--dn);font-weight:600;text-align:center">인하</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인하</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.01.16</td>
+          <td class="nm sp">3.00%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr></tbody>
+      </table></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">Fed 기준금리 결정 이력 <span class="badge badge-gn">'25.1~</span></div>
+      <div class="tw"><table>
+        <thead><tr><th style="text-align:center">일자</th><th class="nm">기준금리(상단)</th><th style="text-align:center">결정</th><th style="text-align:center">비고</th></tr></thead>
+        <tbody><tr>
+          <td class="tc" style="text-align:center">26.12.10</td>
+          <td class="nm sp">4.25%</td>
+          <td style="color:var(--rd);font-weight:600;text-align:center">인상</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인상</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.10.29</td>
+          <td class="nm sp">4.00%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.09.17</td>
+          <td class="nm sp">4.00%</td>
+          <td style="color:var(--rd);font-weight:600;text-align:center">인상</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인상</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.07.30</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.06.18</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.04.30</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.03.19</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">26.01.29</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.12.11</td>
+          <td class="nm sp">3.75%</td>
+          <td style="color:var(--dn);font-weight:600;text-align:center">인하</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인하</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.10.30</td>
+          <td class="nm sp">4.00%</td>
+          <td style="color:var(--dn);font-weight:600;text-align:center">인하</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인하</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.09.18</td>
+          <td class="nm sp">4.25%</td>
+          <td style="color:var(--dn);font-weight:600;text-align:center">인하</td>
+          <td class="tc" style="color:var(--tx3);text-align:center">25bp 인하</td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.07.30</td>
+          <td class="nm sp">4.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.06.18</td>
+          <td class="nm sp">4.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.05.07</td>
+          <td class="nm sp">4.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.03.19</td>
+          <td class="nm sp">4.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr><tr>
+          <td class="tc" style="text-align:center">25.01.29</td>
+          <td class="nm sp">4.50%</td>
+          <td style="color:var(--tx2);font-weight:600;text-align:center">동결</td>
+          <td class="tc" style="color:var(--tx3);text-align:center"></td>
+        </tr></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">한국 주요 지수 <span class="badge badge-gn">기준 26.12.24 (지수·시총 공통)</span></div>
+      <div class="tw"><table>
+        <thead><tr><th>지수</th><th class="nm">현재값</th><th class="nm">전일비</th><th class="nm">MTD</th><th class="nm">YTD</th></tr></thead>
+        <tbody><tr>
+          <td class="tc sp">KOSPI</td>
+          <td class="nm sp">5,246.43</td>
+          <td class="nm ps">+0.44%</td>
+          <td class="nm ps">+0.5%</td>
+          <td class="nm ps">+24.5%</td>
+        </tr><tr>
+          <td class="tc sp">KOSDAQ</td>
+          <td class="nm sp">737.23</td>
+          <td class="nm ng">-0.45%</td>
+          <td class="nm ps">+0.1%</td>
+          <td class="nm ng">-20.3%</td>
+        </tr><tr>
+          <td class="tc sp">KOSPI 200</td>
+          <td class="nm sp">803.61</td>
+          <td class="nm ps">+0.63%</td>
+          <td class="nm ng">-0.8%</td>
+          <td class="nm ps">+32.6%</td>
+        </tr></tbody>
+      </table></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">글로벌 주요 지수 <span class="badge badge-gn">기준 26.12.24 (지수·시총 공통)</span></div>
+      <div class="tw"><table>
+        <thead><tr><th>지수</th><th class="nm">현재값</th><th class="nm">전일비</th><th class="nm">MTD</th><th class="nm">YTD</th></tr></thead>
+        <tbody id="globalIdxRows"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="g2">
+    <div class="cd">
+      <div class="ct2">KOSPI 시총 상위 10 <span class="badge badge-gn">기준 26.12.24 (지수·시총 공통)</span></div>
+      <div class="tw"><table id="kospiCapTable">
+        <thead><tr>
+          <th class="sc0">기업</th><th style="color:var(--tx3)">코드</th>
+          <th class="nm">주가</th><th class="nm">전일비</th>
+          <th class="nm">MTD</th><th class="nm">YTD</th><th class="nm">시총</th>
+        </tr></thead>
+        <tbody><tr>
+          <td class="tc sp sc0">삼성전자</td>
+          <td style="color:var(--tx3);font-size:10px">005930</td>
+          <td class="nm sp">183,700</td>
+          <td class="nm ps">+1.6%</td>
+          <td class="nm ng">-4.2%</td>
+          <td class="nm ps">+56.4%</td>
+          <td class="nm" style="color:var(--tx3)">1074조</td>
+        </tr><tr>
+          <td class="tc sp sc0">SK하이닉스</td>
+          <td style="color:var(--tx3);font-size:10px">000660</td>
+          <td class="nm sp">1,178,000</td>
+          <td class="nm ps">+0.1%</td>
+          <td class="nm ng">-4.8%</td>
+          <td class="nm ps">+84.9%</td>
+          <td class="nm" style="color:var(--tx3)">833조</td>
+        </tr><tr>
+          <td class="tc sp sc0">SK스퀘어</td>
+          <td style="color:var(--tx3);font-size:10px">402340</td>
+          <td class="nm sp">714,000</td>
+          <td class="nm ps">+2.9%</td>
+          <td class="nm ng">-7.3%</td>
+          <td class="nm ps">+94.3%</td>
+          <td class="nm" style="color:var(--tx3)">94조</td>
+        </tr><tr>
+          <td class="tc sp sc0">LG에너지솔루션</td>
+          <td style="color:var(--tx3);font-size:10px">373220</td>
+          <td class="nm sp">338,500</td>
+          <td class="nm ng">-3.1%</td>
+          <td class="nm ps">+5.5%</td>
+          <td class="nm ng">-8.1%</td>
+          <td class="nm" style="color:var(--tx3)">79조</td>
+        </tr><tr>
+          <td class="tc sp sc0">삼성전기</td>
+          <td style="color:var(--tx3);font-size:10px">009150</td>
+          <td class="nm sp">940,000</td>
+          <td class="nm ps">+1.2%</td>
+          <td class="nm ps">+2.7%</td>
+          <td class="nm ps">+268.6%</td>
+          <td class="nm" style="color:var(--tx3)">70조</td>
+        </tr><tr>
+          <td class="tc sp sc0">삼성바이오로직스</td>
+          <td style="color:var(--tx3);font-size:10px">207940</td>
+          <td class="nm sp">1,426,000</td>
+          <td class="nm ng">-1.0%</td>
+          <td class="nm ps">+6.4%</td>
+          <td class="nm ng">-15.9%</td>
+          <td class="nm" style="color:var(--tx3)">69조</td>
+        </tr><tr>
+          <td class="tc sp sc0">현대차</td>
+          <td style="color:var(--tx3);font-size:10px">005380</td>
+          <td class="nm sp">326,500</td>
+          <td class="nm ps">+3.2%</td>
+          <td class="nm ps">+15.8%</td>
+          <td class="nm ps">+12.8%</td>
+          <td class="nm" style="color:var(--tx3)">66조</td>
+        </tr><tr>
+          <td class="tc sp sc0">삼성생명</td>
+          <td style="color:var(--tx3);font-size:10px">032830</td>
+          <td class="nm sp">278,000</td>
+          <td class="nm ng">-0.9%</td>
+          <td class="nm ps">+6.3%</td>
+          <td class="nm ps">+76.4%</td>
+          <td class="nm" style="color:var(--tx3)">56조</td>
+        </tr><tr>
+          <td class="tc sp sc0">삼성물산</td>
+          <td style="color:var(--tx3);font-size:10px">028260</td>
+          <td class="nm sp">321,000</td>
+          <td class="nm ps">+0.8%</td>
+          <td class="nm ps">+16.3%</td>
+          <td class="nm ps">+34.0%</td>
+          <td class="nm" style="color:var(--tx3)">52조</td>
+        </tr><tr>
+          <td class="tc sp sc0">KB금융</td>
+          <td style="color:var(--tx3);font-size:10px">105560</td>
+          <td class="nm sp">143,500</td>
+          <td class="nm ps">+0.6%</td>
+          <td class="nm ng">-1.3%</td>
+          <td class="nm ps">+18.7%</td>
+          <td class="nm" style="color:var(--tx3)">51조</td>
+        </tr></tbody>
+      </table></div>
+    </div>
+    <div class="cd">
+      <div class="ct2">미국 시총 상위 10 <span class="badge badge-gn">기준 26.12.24 (지수·시총 공통)</span></div>
+      <div class="tw"><table id="usCapTable">
+        <thead><tr>
+          <th class="sc0">기업</th><th style="color:var(--tx3)">티커</th>
+          <th class="nm">주가</th><th class="nm">전일비</th>
+          <th class="nm">MTD</th><th class="nm">YTD</th><th class="nm">시총</th>
+        </tr></thead>
+        <tbody><tr>
+          <td class="tc sp sc0">Apple</td>
+          <td style="color:var(--tx3);font-size:10px">AAPL</td>
+          <td class="nm sp">$345.67</td>
+          <td class="nm ps">+0.9%</td>
+          <td class="nm ng">-2.4%</td>
+          <td class="nm ps">+27.6%</td>
+          <td class="nm" style="color:var(--tx3)">$5.0T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Alphabet</td>
+          <td style="color:var(--tx3);font-size:10px">GOOG</td>
+          <td class="nm sp">$289.20</td>
+          <td class="nm ps">+1.3%</td>
+          <td class="nm ng">-0.8%</td>
+          <td class="nm ng">-7.6%</td>
+          <td class="nm" style="color:var(--tx3)">$3.6T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Microsoft</td>
+          <td style="color:var(--tx3);font-size:10px">MSFT</td>
+          <td class="nm sp">$466.63</td>
+          <td class="nm ps">+1.4%</td>
+          <td class="nm ng">-4.2%</td>
+          <td class="nm ng">-2.7%</td>
+          <td class="nm" style="color:var(--tx3)">$3.5T</td>
+        </tr><tr>
+          <td class="tc sp sc0">NVIDIA</td>
+          <td style="color:var(--tx3);font-size:10px">NVDA</td>
+          <td class="nm sp">$141.83</td>
+          <td class="nm ps">+0.7%</td>
+          <td class="nm ng">-6.9%</td>
+          <td class="nm ng">-23.7%</td>
+          <td class="nm" style="color:var(--tx3)">$3.4T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Amazon</td>
+          <td style="color:var(--tx3);font-size:10px">AMZN</td>
+          <td class="nm sp">$274.21</td>
+          <td class="nm ps">+0.4%</td>
+          <td class="nm ps">+6.0%</td>
+          <td class="nm ps">+18.8%</td>
+          <td class="nm" style="color:var(--tx3)">$3.0T</td>
+        </tr><tr>
+          <td class="tc sp sc0">SpaceX</td>
+          <td style="color:var(--tx3);font-size:10px">SPCX</td>
+          <td class="nm sp">$155.15</td>
+          <td class="nm ps">+0.2%</td>
+          <td class="nm ps">+12.5%</td>
+          <td class="nm ng">-3.6%</td>
+          <td class="nm" style="color:var(--tx3)">$2.1T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Anthropic</td>
+          <td style="color:var(--tx3);font-size:10px">ANT</td>
+          <td class="nm sp">$157.05</td>
+          <td class="nm ps">+2.7%</td>
+          <td class="nm ps">+47.5%</td>
+          <td class="nm ps">+61.6%</td>
+          <td class="nm" style="color:var(--tx3)">$2.1T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Broadcom</td>
+          <td style="color:var(--tx3);font-size:10px">AVGO</td>
+          <td class="nm sp">$398.38</td>
+          <td class="nm ng">-0.3%</td>
+          <td class="nm ps">+23.1%</td>
+          <td class="nm ps">+16.0%</td>
+          <td class="nm" style="color:var(--tx3)">$1.9T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Meta Platforms</td>
+          <td style="color:var(--tx3);font-size:10px">META</td>
+          <td class="nm sp">$736.89</td>
+          <td class="nm ps">+0.9%</td>
+          <td class="nm ps">+16.4%</td>
+          <td class="nm ps">+12.0%</td>
+          <td class="nm" style="color:var(--tx3)">$1.9T</td>
+        </tr><tr>
+          <td class="tc sp sc0">Tesla</td>
+          <td style="color:var(--tx3);font-size:10px">TSLA</td>
+          <td class="nm sp">$393.52</td>
+          <td class="nm ng">-0.1%</td>
+          <td class="nm ng">-4.9%</td>
+          <td class="nm ng">-12.5%</td>
+          <td class="nm" style="color:var(--tx3)">$1.6T</td>
+        </tr></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<div class="tp" id="t7">
+  <div class="cd">
+    <div class="ct2">📅 한국 지표 발표 예정 (12월)</div>
+    <div id="indCal"></div>
+    <div class="clegend" style="margin-top:2px">
+      <span class="ci"><span class="ci-dot" style="background:#fbbf24"></span>주요 지표</span>
+      <span class="ci"><span class="ci-dot" style="background:#64748b"></span>보조 지표</span>
+    </div>
+    <div class="ct2" style="margin-top:14px;font-size:13px">발표 결과·예정 <span style="font-size:11px;font-weight:400;color:var(--tx3)">(최신순 · 예정은 D-3까지)</span></div>
+    <div id="indUpcoming" class="ind-up"></div>
+  </div>
+</div>
+
+<div class="tp" id="t6">
+  <div class="cd">
+    <div class="ct2">2026년 12월 국고채 입찰 캘린더
+      <span style="font-size:11px;font-weight:400;color:var(--tx3);display:inline-flex;align-items:center;gap:10px;margin-left:4px">
+        <span><span style="color:#22c55e;font-size:13px">●</span> 완료</span>
+        <span><span style="color:#fbbf24;font-size:13px">●</span> 예정</span>
+        <span><span style="color:var(--up);font-weight:800">▲</span>계획초과 <span style="color:var(--dn);font-weight:800">▼</span>미달</span>
+      </span>
+    </div>
+    
+    <div id="auctionCal"></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">12월 입찰 결과 <span style="font-size:11px;font-weight:400;color:var(--tx3)">(확정분 · 최신순)</span></div>
+    <div class="tw" style="overflow-x:auto"><table id="auctionTable">
+      <thead><tr>
+        <th>입찰일</th><th>종목</th><th class="nm">발행규모</th>
+        <th class="nm">낙찰<br class="mbr">금리</th><th class="nm" style="font-size:9px">응찰<br class="mbr">배율</th>
+        <th>스플릿</th>
+      </tr></thead>
+      <tbody><tr>
+          <td class="tc">12.22</td>
+          <td class="tc">통안채 2년물(모집)</td>
+          <td class="nm">0.50조<span class="amt-plan">계획 0.50조</span></td>
+          <td class="nm">3.650%</td>
+          <td class="nm">4.56x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.22</td>
+          <td class="tc">국고채 20년물</td>
+          <td class="nm">0.15조<span class="amt-plan">계획 0.15조</span></td>
+          <td class="nm">3.870%</td>
+          <td class="nm">3.393x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.21</td>
+          <td class="tc">통안채 91일물</td>
+          <td class="nm">0.60조<span class="amt-plan">계획 0.60조</span></td>
+          <td class="nm">3.270%</td>
+          <td class="nm">1.483x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.21</td>
+          <td class="tc">국고채 5년물</td>
+          <td class="nm">0.20조<span class="amt-plan">계획 0.20조</span></td>
+          <td class="nm">3.600%</td>
+          <td class="nm">3.68x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.16</td>
+          <td class="tc">통안채 3년물</td>
+          <td class="nm">0.70조<span class="amt-plan">계획 0.70조</span></td>
+          <td class="nm">3.610%</td>
+          <td class="nm">2.157x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.14</td>
+          <td class="tc">통안채 91일물</td>
+          <td class="nm">0.61조<span class="amt-plan diff">계획 0.60조</span></td>
+          <td class="nm">3.270%</td>
+          <td class="nm">1.55x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.14</td>
+          <td class="tc">국고채 10년물</td>
+          <td class="nm">0.40조<span class="amt-plan">계획 0.40조</span></td>
+          <td class="nm">3.640%</td>
+          <td class="nm">3.53x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.11</td>
+          <td class="tc">국고채 50년물</td>
+          <td class="nm">0.15조<span class="amt-plan">계획 0.15조</span></td>
+          <td class="nm">3.740%</td>
+          <td class="nm">2.333x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.09</td>
+          <td class="tc">통안채 2년물</td>
+          <td class="nm">2.00조<span class="amt-plan">계획 2.00조</span></td>
+          <td class="nm">3.760%</td>
+          <td class="nm">1.16x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.07</td>
+          <td class="tc">통안채 91일물</td>
+          <td class="nm">0.63조<span class="amt-plan diff">계획 0.60조</span></td>
+          <td class="nm">3.280%</td>
+          <td class="nm">1.6x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.07</td>
+          <td class="tc">국고채 3년물</td>
+          <td class="nm">0.50조<span class="amt-plan">계획 0.50조</span></td>
+          <td class="nm">3.700%</td>
+          <td class="nm">3.49x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.02</td>
+          <td class="tc">통안채 1년물</td>
+          <td class="nm">0.48조<span class="amt-plan diff">계획 0.60조</span></td>
+          <td class="nm">3.750%</td>
+          <td class="nm">1.05x</td>
+          <td class="tc ">-</td>
+        </tr><tr>
+          <td class="tc">12.01</td>
+          <td class="tc">국고채 30년물</td>
+          <td class="nm">0.60조<span class="amt-plan">계획 0.60조</span></td>
+          <td class="nm">3.868%</td>
+          <td class="nm">2.67x</td>
+          <td class="tc ps">O</td>
+        </tr></tbody>
+    </table></div>
+  </div>
+  <div class="cd">
+    <div class="ct2">응찰배율 이력</div>
+    <div class="clegend">
+      <span class="ci"><span class="ci-bar"></span>개별 입찰</span>
+      <span class="ci"><span class="ci-line"></span>직전 3개년 평균</span>
+    </div>
+    <div class="cover-avg"><div class="cover-avg-cap">직전 3개년 평균 응찰배율</div><div class="cover-chips"><div class="chip"><span class="chip-k">3년물</span><span class="chip-v">3.06x</span></div><div class="chip"><span class="chip-k">5년물</span><span class="chip-v">3.05x</span></div><div class="chip"><span class="chip-k">10년물</span><span class="chip-v">2.95x</span></div><div class="chip"><span class="chip-k">2년물</span><span class="chip-v">3.03x</span></div><div class="chip"><span class="chip-k">20년물</span><span class="chip-v">3.13x</span></div><div class="chip"><span class="chip-k">30년물</span><span class="chip-v">2.54x</span></div><div class="chip"><span class="chip-k">50년물</span><span class="chip-v">1.73x</span></div><div class="chip"><span class="chip-k">물가채(10Y)</span><span class="chip-v">2.34x</span></div><div class="chip"><span class="chip-k">외평채(1Y)</span><span class="chip-v">2.25x</span></div></div></div>
+    <div id="coverTypeBtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+    <div class="ch"><canvas id="cCoverHist"></canvas></div>
+  </div>
+</div>
+<div class="src-note">자료: 한국은행 경제통계시스템(ECOS)</div>
+</div>
+
+<script>
+function initDashboard(DATA){
+const TS_KTB       = DATA.ts_ktb;
+const TS_FIN       = DATA.ts_fin;
+const TS_CREDIT    = DATA.ts_credit;
+const TS_IRS       = DATA.ts_irs;
+const TS_FX        = DATA.ts_fx;
+const TS_FX_MAIN   = DATA.ts_fx_main || DATA.ts_fx || [];
+const TS_USD_FX    = DATA.ts_usd_fx;
+const TS_BSW       = DATA.ts_bsw;
+const TS_CREDIT_SP = DATA.ts_credit_sp;
+const TS_EURKRW    = DATA.ts_eurkrw;
+const TS_JPYKRW    = DATA.ts_jpykrw;
+const TS_GBPKRW    = DATA.ts_gbpkrw;
+const TS_CNHKRW    = DATA.ts_cnhkrw;
+const TS_KOFR_RATE = DATA.ts_kofr_rate;
+const TS_CALL_RATE = DATA.ts_call_rate;
+const USD_RATES_C  = DATA.usd_rates_c;
+const TS_FX_SWAP   = DATA.ts_fx_swap;
+const TS_KTB_FUT   = DATA.ts_ktb_fut;
+const CR_SIG       = DATA.cr_sig || {cells:{}};
+const HIST_POS_CREDIT = DATA.hist_pos_credit;
+const HP_LIVE = {};
+const KTB_FUT_CUR  = DATA.ktb_fut_cur;
+const USD_FUT_CUR  = DATA.usd_fut_cur;
+const IRS_CUR   = DATA.irs_cur;
+const KOFR_CUR  = DATA.kofr_cur;
+const CRS_CUR      = DATA.crs_cur;
+const COVER_HIST   = DATA.cover_hist;
+const FX_SPOT   = DATA.fx_spot;
+const FX_SWAP_C = DATA.fx_swap_c;
+const FX_ALT    = DATA.fx_alt;
+const HAS_KOFR  = DATA.has_kofr;
+const HAS_CRS   = DATA.has_crs;
+const DATA_DATE = DATA.data_date;
+const CD_LATEST = (()=>{ for(const r of TS_CREDIT){ if(r.cd!=null) return r.cd; } return null; })();
+const KTB_BY_DATE = {}; TS_KTB.forEach(r=>{ KTB_BY_DATE[r.date]=r; });
+const DAYS_6M = 182.5;
+function runSection(tabId, fn){
+  try{ fn(); }
+  catch(e){
+    if(window.console) console.error('[dash] 섹션 렌더 오류('+(tabId||'공통')+')', e);
+    const pane=tabId?document.getElementById(tabId):null;
+    if(pane && !pane.querySelector(':scope > .sec-err')){
+      const d=document.createElement('div'); d.className='load-err sec-err';
+      d.textContent='⚠ 이 탭의 일부 내용을 표시하지 못했습니다. 새로고침해 주세요.';
+      pane.prepend(d);
+    }
+  }
+}
+runSection('', function(){
+  const box=document.getElementById('staleWarn');
+  if(!box || !DATA_DATE || document.getElementById('freshWarn')) return;
+  const hol=DATA.kr_holidays||{};
+  const ymd=d=>`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+  const isBiz=d=>{ const w=d.getUTCDay();
+    return w!==0 && w!==6 && !(ymd(d) in hol) && !(d.getUTCMonth()===11 && d.getUTCDate()===31); };
+  const k=new Date(Date.now()+9*3600e3);
+  if(k.getUTCHours()<9) k.setUTCDate(k.getUTCDate()-1);
+  while(!isBiz(k)) k.setUTCDate(k.getUTCDate()-1);
+  do { k.setUTCDate(k.getUTCDate()-1); } while(!isBiz(k));
+  const want=ymd(k);
+  if(DATA_DATE < want){
+    box.innerHTML='<div style="background:#5c2530;color:#ffd9de;border:1px solid #8a3a48;border-radius:8px;margin:10px 14px 0;padding:8px 14px;font-size:13px;font-weight:600">'+
+      `⚠ 데이터 갱신 지연 — 기준일 ${esc(DATA_DATE)} (예상 ${want}). 차트·테이블이 직전 수집값입니다.</div>`;
+  }
+});
+
+const CC = {
+  ac:'#3b82f6', gn:'#10b981', rd:'#ef4444', am:'#f59e0b',
+  cy:'#06b6d4', pu:'#8b5cf6', pk:'#ec4899', og:'#fb923c',
+  tl:'#2dd4bf', sl1:'#94a3b8', sl2:'#cbd5e1',
+  lm:'#84cc16', wt:'#e2e8f0',
+};
+const FONT = { family:"'JetBrains Mono',monospace", size:10 };
+Chart.defaults.datasets.line.spanGaps = true;
+
+function getArr(ts,field) { return [...ts].reverse().map(r=>r[field]??null); }
+function getLbls(ts)       { return [...ts].reverse().map(r=>r.date); }
+function fxEod(ts){
+  if(!Array.isArray(ts) || !ts.length) return { cur:null, prev:null, date:null };
+  const _d=new Date();
+  const today=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
+  const i = (ts[0] && ts[0].date===today) ? 1 : 0;
+  return { cur: ts[i]?.close ?? null, prev: ts[i+1]?.close ?? null, date: ts[i]?.date ?? null };
+}
+const RANGE_KEYS = ['3M','6M','1Y','2Y','5Y','전체'];
+const _RANGE_DAYS = {'3M':91,'6M':182,'1Y':365,'2Y':730,'5Y':1826,'전체':100000};
+const _RANGE_ANCHOR = (function(){ const s=DATA.embed_cutoff; const d=new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)); d.setDate(d.getDate()+730); return d; })();
+function rangeCutoff(key){
+  if(key==='2Y') return DATA.embed_cutoff;
+  const d=new Date(_RANGE_ANCHOR); d.setDate(d.getDate()-_RANGE_DAYS[key]);
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+const DEFAULT_FROM = DATA.embed_cutoff;
+function winTs(ts, from){ from=from||DEFAULT_FROM; return Array.isArray(ts) ? ts.filter(r=>(r.date||'9999')>=from) : ts; }
+const _oldest = ts => (Array.isArray(ts)&&ts.length) ? ts[ts.length-1].date : null;
+function attachRange(canvasId, drawFn, seriesOldest){
+  const cv=document.getElementById(canvasId); if(!cv){ drawFn(DEFAULT_FROM, '2Y'); return; }
+  const card=cv.closest('.cd')||cv.parentElement;
+  const hd=card.querySelector('.ct2')||card.firstElementChild;
+  const host=document.createElement('span'); host.className='chart-range';
+  hd.appendChild(host);
+  const keys=RANGE_KEYS.filter(k=>k==='전체'||!seriesOldest||rangeCutoff(k)>=seriesOldest);
+  const def=keys.includes('2Y')?'2Y':keys[keys.length-1];
+  makeToggleBar(host, keys, def, k=>drawFn(rangeCutoff(k), k));
+  drawFn(rangeCutoff(def), def);
+}
+function periodAvgDS(vals, key, color){
+  const v=vals.filter(x=>x!=null);
+  const avg=v.length ? +(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1) : null;
+  return {label:`평균(${key||'2Y'})`, data:avg!=null?vals.map(()=>avg):[],
+          borderColor:color, borderWidth:1, pointRadius:0, fill:false, tension:0, borderDash:[5,3]};
+}
+function latestN(arr,field,n) {
+  let k=0;
+  for(let i=0;i<arr.length;i++) { if(arr[i][field]!=null) { if(k++===n) return arr[i][field]; } }
+  return null;
+}
+function latestV(arr,field) { return latestN(arr,field,0); }
+function chgV(ts,field,n)  {
+  const c=latestN(ts,field,0), p=latestN(ts,field,n);
+  return (c!=null&&p!=null) ? +(c-p).toFixed(4) : null;
+}
+function bpStr(v,d=1) {
+  if(v==null) return '-';
+  const b=(v*100).toFixed(d);
+  return (parseFloat(b)>0?'+':'')+b;
+}
+function bpCls(v) { return v==null?'':v>0?'ps':'ng'; }
+function bpDelta(dv) {
+  const bps = dv!=null ? (dv*100).toFixed(1) : '0.0';
+  const num  = parseFloat(bps);
+  const cls  = num>0?'up':(num<0?'dn':'nc');
+  return `<div class="dl ${cls}">${num>0?'+':''}${bps} bp</div>`;
+}
+function makeToggleBar(host, keys, defKey, onChange, opts){
+  opts=opts||{};
+  const lbl = opts.label || (k=>k);
+  let cur=defKey;
+  const btns={};
+  keys.forEach(k=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=lbl(k);
+    b.className='tgl-btn'+(k===cur?' on':'');
+    b.setAttribute('aria-pressed', k===cur?'true':'false');
+    b.addEventListener('click',()=>{
+      if(k===cur) return;
+      cur=k;
+      keys.forEach(x=>{ const on=x===k; btns[x].classList.toggle('on',on); btns[x].setAttribute('aria-pressed',on?'true':'false'); });
+      onChange(k);
+    });
+    btns[k]=b; host.appendChild(b);
+  });
+  return { get:()=>cur };
+}
+function esc(s){
+  return s==null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function parseEok(s){
+  if(!s) return null;
+  const t=String(s).replace(/[\s,]/g,'');
+  let m=t.match(/^([\d.]+)조([\d.]+)억$/);
+  if(m){ const v=parseFloat(m[1])*10000+parseFloat(m[2]); return [v,v]; }
+  const ti=t.indexOf('~');
+  if(ti>0){
+    const hi=parseEok(t.slice(ti+1)); if(!hi) return null;
+    let lo=parseEok(t.slice(0,ti));
+    if(!lo){
+      const mn=t.slice(0,ti).match(/^([\d.]+)$/), us=t.slice(ti+1).match(/[조억]/g);
+      if(!mn||!us) return null;
+      const u=us[us.length-1]==='조'?10000:1;
+      lo=[parseFloat(mn[1])*u, parseFloat(mn[1])*u];
+    }
+    return [lo[0], hi[1]];
+  }
+  m=t.match(/^([\d.]+)(조|억)/);
+  if(m){ const v=parseFloat(m[1])*(m[2]==='조'?10000:1); return [v,v]; }
+  return null;
+}
+function fmtEok(s){
+  const r=parseEok(s); if(!r) return s||'';
+  const lo=r[0], hi=r[1];
+  return Math.abs(hi-lo)<1 ? (lo/10000).toFixed(2)+'조' : (lo/10000).toFixed(2)+'~'+(hi/10000).toFixed(2)+'조';
+}
+function fmtPct(v,d=3) { return v!=null?v.toFixed(d):'-'; }
+
+function _pad2(n){ return String(n).padStart(2,'0'); }
+function _weekMonday(iso){
+  const [y,m,d]=iso.split('-').map(Number);
+  const dt=new Date(Date.UTC(y,m-1,d));
+  const wd=(dt.getUTCDay()+6)%7;
+  dt.setUTCDate(dt.getUTCDate()-wd);
+  return `${dt.getUTCFullYear()}-${_pad2(dt.getUTCMonth()+1)}-${_pad2(dt.getUTCDate())}`;
+}
+function _firstOfMonthBack(iso,back){
+  let [y,m]=iso.split('-').map(Number);
+  m-=back; while(m<=0){ m+=12; y--; }
+  return `${y}-${_pad2(m)}-01`;
+}
+function _quarterStart(iso){
+  const [y,m]=iso.split('-').map(Number);
+  return `${y}-${_pad2(Math.floor((m-1)/3)*3+1)}-01`;
+}
+function _calCutoffs(base){
+  return { '1D':base, '1W':_weekMonday(base), '1M':_firstOfMonthBack(base,0),
+            '3M':_quarterStart(base), '6M':_firstOfMonthBack(base,5),
+            'YTD':base.slice(0,4)+'-01-01' };
+}
+function calRows(ts, base, valOf){
+  valOf = valOf || (()=>1);
+  if(!base || !ts || !ts.length) return {};
+  const cut=_calCutoffs(base), out={};
+  for(const k in cut){
+    out[k]=null;
+    for(let i=0;i<ts.length;i++){ const r=ts[i]; if(r.date<cut[k] && valOf(r)!=null){ out[k]=r; break; } }
+  }
+  return out;
+}
+
+function baseOpts(unit='%', tickFmt=null) {
+  return {
+    responsive:true, maintainAspectRatio:false, animation:{duration:300},
+    interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{labels:{color:'#8b98b0',font:{...FONT,size:11},boxWidth:12,padding:10}},
+      tooltip:{
+        backgroundColor:'rgba(17,24,39,.95)',titleColor:'#e8ecf4',bodyColor:'#8b98b0',
+        borderColor:'#2a3550',borderWidth:1,padding:10,
+        callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y!=null?ctx.parsed.y.toFixed(3):'-'}${unit}`}
+      }
+    },
+    scales:{
+      x:{grid:{color:'rgba(42,53,80,.5)'},ticks:{color:'#5c6b85',font:FONT,maxTicksLimit:8,maxRotation:45,minRotation:0}},
+      y:{grid:{color:'rgba(42,53,80,.5)'},ticks:{
+        color:'#5c6b85',font:FONT,
+        callback: tickFmt || (v=>v.toFixed(2)+unit)
+      }}
+    }
+  };
+}
+const _CHARTS={};
+function mkChart(id,type,labels,datasets,opts) {
+  const el=document.getElementById(id);
+  if(!el) return null;
+  if(_CHARTS[id]){ try{_CHARTS[id].destroy();}catch(e){} }
+  const c=new Chart(el,{type,data:{labels,datasets},options:opts});
+  _CHARTS[id]=c;
+  return c;
+}
+
+function makeTooltip(opts){
+  opts=opts||{};
+  const defTitle=opts.title||'', vGap=opts.vGap||240;
+  const ttEl=document.createElement('div'); ttEl.className='cal-tooltip'; document.body.appendChild(ttEl);
+  const ttBg=document.createElement('div'); ttBg.className='cal-sheet-bg'; document.body.appendChild(ttBg);
+  const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
+  let ttOpen=false;
+  function openTT(bodyHtml,rect,title){
+    if(isMobile()){
+      ttEl.innerHTML=`<div class="tt-sheet-head"><span class="tt-grab"></span><span class="tt-sheet-title">${title||defTitle}</span><button type="button" class="tt-sheet-x" aria-label="닫기">✕</button></div><div class="tt-sheet-body">${bodyHtml}</div>`;
+      ttEl.classList.add('sheet'); ttBg.classList.add('show');
+      ttEl.style.left=''; ttEl.style.top=''; ttEl.style.display='flex';
+      const b=ttEl.querySelector('.tt-sheet-body'); if(b) b.scrollTop=0;
+    } else {
+      ttEl.classList.remove('sheet'); ttBg.classList.remove('show');
+      ttEl.innerHTML=bodyHtml; ttEl.style.display='block';
+      if(rect){
+        const left=Math.max(4,Math.min(rect.left,window.innerWidth-304));
+        let top=rect.bottom+8; if(top+vGap>window.innerHeight) top=Math.max(4,rect.top-(vGap+8));
+        ttEl.style.left=left+'px'; ttEl.style.top=top+'px';
+      }
+    }
+    ttOpen=true;
+  }
+  function closeTT(){ ttEl.style.display='none'; ttEl.classList.remove('sheet'); ttBg.classList.remove('show'); ttOpen=false; }
+  ttBg.addEventListener('click',closeTT);
+  ttEl.addEventListener('click',e=>{ if(e.target.closest('.tt-sheet-x')){closeTT();return;} e.stopPropagation(); });
+  return { ttEl, ttBg, isMobile, openTT, closeTT, isOpen:()=>ttOpen };
+}
+
+function renderMonthGrid(o){
+  const Y=o.year, M=o.month, MM=String(M).padStart(2,'0');
+  const firstDoW=new Date(Y,M-1,1).getDay();
+  const daysInMonth=new Date(Y,M,0).getDate();
+  const HOL=o.holidays||{};
+  const _tn=new Date(); const _ty=_tn.getFullYear(),_tm=_tn.getMonth()+1,_td=_tn.getDate();
+  let h='<div class="cal-grid">';
+  ['일','월','화','수','목','금','토'].forEach((d,i)=>{
+    h+=`<div class="cal-hdr ${i===0?'sun':i===6?'sat':''}">${d}</div>`;
+  });
+  for(let i=0;i<firstDoW;i++) h+='<div class="cal-cell empty"></div>';
+  for(let d=1;d<=daysInMonth;d++){
+    const dow=new Date(Y,M-1,d).getDay();
+    const dateStr=`${Y}-${MM}-${String(d).padStart(2,'0')}`;
+    const holName=HOL[dateStr]||null;
+    const isWE=dow===0||dow===6, isHol=!!holName;
+    const isToday=Y===_ty&&M===_tm&&d===_td;
+    const dateCls=dow===6?'sat':(dow===0||isHol)?'sun':'';
+    const info=o.cell({d,dow,dateStr,holName,isWE,isHol,isToday,dateCls})||{};
+    let cls='cal-cell';
+    if(isWE||isHol) cls+=' weekend';
+    if(info.cls) cls+=' '+info.cls;
+    if(isToday) cls+=' today';
+    h+=`<div class="${cls}"${info.attrs||''}>`;
+    h+=`<div class="cal-date ${dateCls}">${d}</div>`;
+    if(holName) h+=`<div class="cal-hol">${esc(holName)}</div>`;
+    h+=info.body||'';
+    h+='</div>';
+  }
+  h+='</div>';
+  o.container.innerHTML=h;
+  if(window.innerWidth<=768){
+    const grid=o.container.querySelector('.cal-grid');
+    if(grid){
+      Array.from(grid.children).forEach((el,i)=>{ if(i%7===0||i%7===6) el.style.display='none'; });
+      grid.style.gridTemplateColumns='repeat(5,1fr)';
+    }
+  }
+}
+
+function hpBadgeHtml(hp){
+  if(!hp) return '';
+  const cls = hp.top<=10?'hi':(hp.top>=90?'lo':'');
+  return `<span class="hp-badge ${cls}">상위 ${hp.top.toFixed(0)}%</span>`;
+}
+function hpTipHtml(name, hp){
+  if(!hp) return '';
+  const per = hp.win || (hp.years!=null ? `${hp.years}년` : '');
+  return `<div class="tt-sched"><div class="tt-type">${name} 역사적 위치</div>`+
+    `<div class="tt-row"><span class="tt-lbl">현재 위치</span><span class="tt-val tt-rate">상위 ${hp.top.toFixed(0)}%</span></div>`+
+    (per?`<div class="tt-row"><span class="tt-lbl">기간</span><span class="tt-val">${per}</span></div>`:'')+
+    `<div class="tt-row"><span class="tt-lbl">평균 · σ</span><span class="tt-val">${hp.mean}bp · ${hp.sd}</span></div>`+
+    `<div class="tt-row"><span class="tt-lbl">z-score</span><span class="tt-val">${hp.z>=0?'+':''}${hp.z}</span></div>`+
+    `<div class="tt-row"><span class="tt-lbl">min ~ max</span><span class="tt-val">${hp.min} ~ ${hp.max}bp</span></div></div>`;
+}
+const HP_MIN_N = 20;
+function histPos(vals, key){
+  const v=vals.filter(x=>x!=null), n=v.length; if(n<HP_MIN_N) return null;
+  const cur=v[n-1]; let le=0, s=0, mn=Infinity, mx=-Infinity;
+  for(const x of v){ if(x<=cur) le++; s+=x; if(x<mn) mn=x; if(x>mx) mx=x; }
+  const mean=s/n; let ss=0; for(const x of v){ const d=x-mean; ss+=d*d; }
+  const sd=Math.sqrt(ss/n), r1=x=>Math.round(x*10)/10;
+  return {cur, top:Math.round(100-le/n*100), z:sd?Math.round((cur-mean)/sd*100)/100:0,
+          mean:r1(mean), sd:r1(sd), min:mn, max:mx, win:key||'2Y'};
+}
+function hpSlot(hpkey, vals, key){
+  const sl=document.querySelector(`.hp-slot[data-hpkey="${hpkey}"]`); if(!sl) return;
+  const hp=histPos(vals, key); HP_LIVE[hpkey]=hp;
+  sl.innerHTML=hp?`<span class="cur-cap"><span class="cur-lbl">현재</span><span class="cur-val">${hp.cur.toFixed(1)}<span class="cur-un">bp</span></span></span> `+hpBadgeHtml(hp):'';
+  sl.classList.toggle('hp-cell', !!hp);
+  sl.dataset.hpk=hpkey; sl.dataset.hpsrc='spread'; sl.dataset.hpn=sl.dataset.hpname||'';
+}
+function crSigTipHtml(k){
+  const c=(CR_SIG.cells||{})[k]; if(!c) return '';
+  const z=i=>{ const v=c.z[i]; return v==null?'-':(v>=0?'+':'')+v.toFixed(2); };
+  return `<div class="tt-sched"><div class="tt-type">${c.s==='A'?'되돌림 신호(축소 기대)':'확대 경보(추가 확대 위험)'}</div>`+
+    `<div class="tt-row"><span class="tt-lbl">z 1개월 · 3개월</span><span class="tt-val">${z(0)} · ${z(1)}</span></div>`+
+    `<div class="tt-row"><span class="tt-lbl">z 6개월 · 1년</span><span class="tt-val">${z(2)} · ${z(3)}</span></div>`+
+    `<div class="tt-row"><span class="tt-lbl">기준일</span><span class="tt-val">${CR_SIG.asof||'-'}</span></div></div>`;
+}
+
+runSection('t1', function(){
+  const L=TS_KTB[0]||{};
+  const cdLatest1=CD_LATEST;
+  const ALL_MATS=['6M','1Y','1.5Y','2Y','3Y','5Y','7Y','10Y','20Y','30Y'];
+  const FIN_MATS=['6M','1Y','1.5Y','2Y','3Y'];
+
+  const cards=[
+    ['기준금리',   latestV(TS_CREDIT,'base_rate'), chgV(TS_CREDIT,'base_rate',1), '%'],
+    ['CD 91일',    cdLatest1,                 chgV(TS_CREDIT,'cd',1),        '%'],
+    ['통안채 1Y',  latestV(TS_FIN,'1Y'),       chgV(TS_FIN,'1Y',1),          '%'],
+    ['통안채 2Y',  latestV(TS_FIN,'2Y'),       chgV(TS_FIN,'2Y',1),          '%'],
+    ['국고채 3Y',  L['3Y'],                   chgV(TS_KTB,'3Y',1),          '%'],
+    ['국고채 10Y', L['10Y'],                  chgV(TS_KTB,'10Y',1),         '%'],
+    ['국고채 30Y', L['30Y'],                  chgV(TS_KTB,'30Y',1),         '%'],
+    ['10Y-3Y',     L['10Y']!=null&&L['3Y']!=null?+((L['10Y']-L['3Y'])*100).toFixed(1):null,
+                   (()=>{ const a=chgV(TS_KTB,'10Y',1), b=chgV(TS_KTB,'3Y',1); return (a!=null&&b!=null)?+(a-b).toFixed(4):null; })(), 'bp'],
+  ];
+  document.getElementById('t1-cards').innerHTML = cards.map(([lb,v,dv,u])=>{
+    const vs = v!=null ? v.toFixed(u==='bp'?1:3) : '-';
+    return `<div class="mc"><div class="lb">${lb}</div><div class="vl">${vs}<span class="un"> ${u}</span></div>${bpDelta(dv)}</div>`;
+  }).join('');
+
+  const CURVE_X   = ['O/N','6M','1Y','1.5Y','2Y','3Y','5Y','7Y','10Y','20Y','30Y'];
+  const FIN_X     = ['O/N','6M','1Y','1.5Y','2Y','3Y'];
+  const ON_RATE   = latestV(TS_CREDIT,'base_rate');
+
+  function curveRow(tsArr, mats) {
+    const r = tsArr[0]||{};
+    return [ON_RATE, ...mats.map(m=>r[m]??null)];
+  }
+  const ktbCurveRows    = calRows(TS_KTB,    TS_KTB[0]?.date,    ()=>1);
+  const creditCurveRows = calRows(TS_CREDIT, TS_CREDIT[0]?.date, ()=>1);
+  function ytdCurveRow(mats) {
+    const yr  = ktbCurveRows['YTD']||{};
+    const ycr = creditCurveRows['YTD']||{};
+    const ytdOn = ycr.base_rate ?? ON_RATE;
+    return [ytdOn, ...mats.map(m=>yr[m]??null)];
+  }
+
+  mkChart('cKtbCurve','line',CURVE_X,[
+    {label:'현재', data:curveRow(TS_KTB,ALL_MATS),    borderColor:CC.ac,   borderWidth:2.5, pointRadius:4, fill:false, tension:.3},
+    {label:'1D',   data:[ON_RATE,...ALL_MATS.map(m=>(ktbCurveRows['1D']||{})[m]??null)],  borderColor:CC.am,    borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[4,3]},
+    {label:'1W',   data:[ON_RATE,...ALL_MATS.map(m=>(ktbCurveRows['1W']||{})[m]??null)],  borderColor:CC.gn,    borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[3,3]},
+    {label:'MTD',  data:[ON_RATE,...ALL_MATS.map(m=>(ktbCurveRows['1M']||{})[m]??null)], borderColor:'#94a3b8',borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[2,4]},
+    {label:'YTD',  data:ytdCurveRow(ALL_MATS),        borderColor:CC.cy,   borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[6,2]},
+  ], baseOpts('%'));
+
+  const finL    = TS_FIN[0]||{};
+  const ktbNow3 = [ON_RATE, ...FIN_MATS.map(m=>L[m]??null)];
+  const finNow3 = [ON_RATE, ...FIN_MATS.map(m=>finL[m]??null)];
+  const ktbYtd3 = ytdCurveRow(FIN_MATS);
+  const ytdFinR = calRows(TS_FIN, TS_FIN[0]?.date, ()=>1)['YTD']||{};
+  const finYtd3 = [ON_RATE, ...FIN_MATS.map(m=>ytdFinR[m]??null)];
+  {const mob=window.innerWidth<900;
+  const o=baseOpts('%');
+  const fc=mkChart('cFinCurve','line',FIN_X,[
+    {label:'국고채(현재)', data:ktbNow3, borderColor:CC.sl1, borderWidth:2.5, pointRadius:3, fill:false, tension:.3},
+    {label:'통안채(현재)', data:finNow3, borderColor:CC.gn,  borderWidth:2.5, pointRadius:3, fill:false, tension:.3},
+    {label:'국고채(연초)', data:ktbYtd3, borderColor:CC.sl1, borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[4,3]},
+    {label:'통안채(연초)', data:finYtd3, borderColor:CC.gn,  borderWidth:1.5, pointRadius:2, fill:false, tension:.3, borderDash:[4,3]},
+  ],o);
+  if(mob){
+    const leg=fc.boxes.find(b=>b.legendItems);
+    if(leg){
+      const of=leg.fit.bind(leg);
+      leg.fit=function(){this.maxWidth=Math.min(this.maxWidth,Math.floor(fc.width*.71));of.call(this);};
+      fc.update('none');
+    }
+  }}
+
+  function drawKtbTrend(from){
+    const W = winTs(TS_CREDIT, from);
+    const trendLbl = getLbls(W);
+    const ktb30Data = trendLbl.map(d=>KTB_BY_DATE[d]?.['30Y']??null);
+    mkChart('cKtbTrend','line',trendLbl,[
+      {label:'기준금리',data:getArr(W,'base_rate'),borderColor:CC.rd, borderWidth:2,  pointRadius:0,fill:false,tension:.3,borderDash:[6,3]},
+      {label:'3Y',  data:getArr(W,'mbs_3y'),  borderColor:CC.ac, borderWidth:2,  pointRadius:0,fill:false,tension:.3},
+      {label:'10Y', data:getArr(W,'mbs_10y'), borderColor:CC.am, borderWidth:2,  pointRadius:0,fill:false,tension:.3},
+      {label:'30Y', data:ktb30Data, borderColor:CC.gn, borderWidth:1.5, pointRadius:0, fill:false, tension:.3},
+    ], baseOpts('%'));
+  }
+  function drawSpread1(from, key){
+    const spLbl = getLbls(winTs(TS_CREDIT, from));
+    const sp103 = spLbl.map(d=>{ const r=KTB_BY_DATE[d]; const t=r?.['10Y'],s=r?.['3Y']; return (t!=null&&s!=null)?+((t-s)*100).toFixed(1):null; });
+    mkChart('cSpread1','line',spLbl,[
+      {label:'10Y-3Y(bp)',  data:sp103,          borderColor:CC.ac, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      periodAvgDS(sp103, key, CC.ac),
+    ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    hpSlot('s103', sp103, key);
+  }
+  function drawSpread3010(from, key){
+    const spLbl = getLbls(winTs(TS_CREDIT, from));
+    const sp3010 = spLbl.map(d=>{
+      const r=KTB_BY_DATE[d]; if(!r) return null;
+      const a=r['30Y'],b=r['10Y']; return (a!=null&&b!=null)?+((a-b)*100).toFixed(1):null;
+    });
+    mkChart('cSpread3010','line',spLbl,[
+      {label:'30Y-10Y(bp)', data:sp3010,          borderColor:CC.pu, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      periodAvgDS(sp3010, key, CC.pu),
+    ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    hpSlot('s3010', sp3010, key);
+  }
+  function drawSpread3b(from, key){
+    const W = winTs(TS_CREDIT, from);
+    const spLbl = getLbls(W);
+    const sp3b = [...W].reverse().map(r=>{ const t=r.mbs_3y,s=r.base_rate; return (t!=null&&s!=null)?+((t-s)*100).toFixed(1):null; });
+    mkChart('cSpread3b','line',spLbl,[
+      {label:'3Y-기준금리(bp)', data:sp3b,              borderColor:CC.am, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      periodAvgDS(sp3b, key, CC.am),
+    ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    hpSlot('s3b', sp3b, key);
+  }
+  function drawSpread10b(from, key){
+    const W = winTs(TS_CREDIT, from);
+    const spLbl = getLbls(W);
+    const sp10b = [...W].reverse().map(r=>{ const t=r.mbs_10y,s=r.base_rate; return (t!=null&&s!=null)?+((t-s)*100).toFixed(1):null; });
+    mkChart('cSpread10b','line',spLbl,[
+      {label:'10Y-기준금리(bp)', data:sp10b,             borderColor:CC.cy, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      periodAvgDS(sp10b, key, CC.cy),
+    ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    hpSlot('s10b', sp10b, key);
+  }
+  attachRange('cKtbTrend', drawKtbTrend, _oldest(TS_CREDIT));
+  attachRange('cSpread1', drawSpread1, _oldest(TS_CREDIT));
+  attachRange('cSpread3010', drawSpread3010, _oldest(TS_CREDIT));
+  attachRange('cSpread3b', drawSpread3b, _oldest(TS_CREDIT));
+  attachRange('cSpread10b', drawSpread10b, _oldest(TS_CREDIT));
+
+  function renderYieldTable(sel, ts, mats){
+    const base=ts[0]?.date;
+    document.querySelector(sel).innerHTML = mats.map(m=>{
+      const cur=ts[0]?.[m];
+      const rw=calRows(ts, base, r=>r[m]);
+      const ch=k=>{ const r=rw[k]; return (cur!=null&&r&&r[m]!=null)?+(cur-r[m]).toFixed(4):null; };
+      const cells=['1D','1W','1M','3M','6M','YTD'].map(ch);
+      const bt=v=>`<td class="nm ${bpCls(v)}">${bpStr(v)}</td>`;
+      return `<tr><td class="tc sc0">${m}</td><td class="nm sp sc1">${fmtPct(cur)}</td>${cells.map(bt).join('')}</tr>`;
+    }).join('');
+  }
+  renderYieldTable('#ktbTable tbody', TS_KTB, ALL_MATS);
+  renderYieldTable('#finTable tbody', TS_FIN, FIN_MATS);
+});
+
+runSection('t2', function(){
+  const SP = TS_CREDIT_SP;
+  const hasSp = SP.length > 0;
+  const L = TS_KTB[0]||{};
+
+  const ISSUERS = [
+    ['산금채',       'san',  '#3b82f6'],
+    ['공사채(AAA)',  'gsa',  '#06b6d4'],
+    ['은행채(AAA)',  'bk',   '#d97706'],
+    ['카드채(AA0)',  'crd',  '#10b981'],
+    ['여전채(AA-)',  'yej',  '#ef4444'],
+    ['회사채(AAA)',  'caaa', '#8b5cf6'],
+    ['회사채(AA)',   'caa',  '#ec4899'],
+    ['회사채(A)',    'ca',   '#84cc16'],
+  ];
+  const TENORS = ['6M','1Y','1.5Y','2Y','3Y','5Y','7Y','10Y'];
+  const COLORS = ISSUERS.map(x=>x[2]);
+  const sp0 = SP[0] || {};
+
+  const cardDefs = [
+    ['산금채 1Y',      'san_1Y'],
+    ['산금채 2Y',      'san_2Y'],
+    ['은행채 1Y',      'bk_1Y'],
+    ['은행채 2Y',      'bk_2Y'],
+    ['카드채(AA0) 1Y', 'crd_1Y'],
+    ['여전채(AA-) 1Y', 'yej_1Y'],
+    ['회사채(AA) 1Y',  'caa_1Y'],
+    ['회사채(A) 1Y',   'ca_1Y'],
+  ];
+  document.getElementById('t2-cards').innerHTML = cardDefs.map(([lb, key])=>{
+    const v  = sp0[key] ?? null;
+    const dv = hasSp && SP.length>1 ? (v!=null&&SP[1][key]!=null ? v-SP[1][key] : null) : null;
+    const vs = v!=null ? v.toFixed(1) : '-';
+    const cls = dv!=null?(dv>0?'up':(dv<0?'dn':'nc')):'nc';
+    const dvHtml = `<div class="dl ${cls}">${dv!=null?((dv>0?'+':'')+dv.toFixed(1)+' bp'):'-'}</div>`;
+    return `<div class="mc"><div class="lb">${lb}</div><div class="vl">${vs}<span class="un"> bp</span></div>${dvHtml}</div>`;
+  }).join('');
+
+  if(!hasSp) {
+    ['cCrTrend','cCrCurve'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el) el.parentElement.innerHTML='<div style="color:var(--tx3);padding:30px;text-align:center">데이터 수집 필요</div>';
+    });
+    return;
+  }
+
+  const CR_REFITS={};
+  { const _t2=document.querySelector('[data-tab="t2"]');
+    if(_t2) _t2.addEventListener('click',function(){
+      Object.values(CR_REFITS).forEach(r=>{ r(); setTimeout(r,250); setTimeout(r,800); }); }); }
+
+  const CR_SHORT = {san:'산금', gsa:'공사', bk:'은행', crd:'카드', yej:'여전', caaa:'회사AAA', caa:'회사AA', ca:'회사A'};
+  const CR_DEF_TENORS = ['1Y'];
+  const crSel = { iss:new Set(ISSUERS.map(x=>x[1])), ten:new Set(CR_DEF_TENORS) };
+  let crFrom = DEFAULT_FROM;
+  function crShade(hex, k){
+    const n=parseInt(hex.slice(1),16), to=k<0?0:255, f=Math.abs(k);
+    return '#'+[n>>16&255, n>>8&255, n&255].map(c=>Math.round(c+(to-c)*f).toString(16).padStart(2,'0')).join('');
+  }
+  function crLegend(c){
+    const box=document.getElementById('crLegend'); if(!box) return;
+    box.innerHTML='';
+    (c?c.data.datasets:[]).forEach((d,i)=>{
+      const b=document.createElement('button'); b.type='button'; b.className='cr-lg-i';
+      b.innerHTML=`<span class="cr-sw" style="background:${d.borderColor}"></span>${esc(d.label)}`;
+      b.addEventListener('click',()=>{ const on=c.isDatasetVisible(i); c.setDatasetVisibility(i,!on); b.classList.toggle('off',on); c.update(); });
+      box.appendChild(b);
+    });
+  }
+  function drawCrTrend(from){
+    if(from) crFrom=from;
+    const SP_W = winTs(SP, crFrom);
+    const tens = TENORS.filter(t=>crSel.ten.has(t));
+    const sets = [];
+    ISSUERS.forEach(([lb,px,col])=>{
+      if(!crSel.iss.has(px)) return;
+      tens.forEach((t,i)=>{
+        const c = crShade(col, tens.length>1 ? -0.35+0.95*i/(tens.length-1) : 0);
+        sets.push({label:`${CR_SHORT[px]||lb} ${t}`, data:getArr(SP_W,`${px}_${t}`), borderColor:c, backgroundColor:c,
+                   borderWidth:tens.length>1&&i===0?2.5:2, pointRadius:0, fill:false, tension:.3});
+      });
+    });
+    const opts = baseOpts('bp',v=>v.toFixed(0)+'bp');
+    opts.plugins.legend = {display:false};
+    const ch = mkChart('cCrTrend','line',getLbls(SP_W),sets,opts);
+    crLegend(ch);
+    const em=document.getElementById('crEmpty'); if(em) em.hidden = sets.length>0;
+    CR_REFITS.cCrTrend = ()=>requestAnimationFrame(()=>{ try{ ch.resize(); ch.update('none'); }catch(e){} });
+  }
+  function crDropdown(title, items, sel, summary){
+    const d=document.createElement('details'); d.className='cr-dd';
+    const s=document.createElement('summary');
+    const p=document.createElement('div'); p.className='cr-dd-panel';
+    const act=document.createElement('div'); act.className='cr-dd-act';
+    const boxes=[];
+    function sync(){
+      boxes.forEach(([v,cb])=>{ cb.checked=sel.has(v); });
+      s.innerHTML=`<span class="cr-dd-k">${title}</span><b>${esc(summary(items.filter(([v])=>sel.has(v))))}</b>`;
+    }
+    [['전체',true],['해제',false]].forEach(([t,on])=>{
+      const b=document.createElement('button'); b.type='button'; b.className='tgl-btn'; b.textContent=t;
+      b.addEventListener('click',()=>{ items.forEach(([v])=>{ if(on) sel.add(v); else sel.delete(v); }); sync(); drawCrTrend(); });
+      act.appendChild(b);
+    });
+    p.appendChild(act);
+    items.forEach(([v,lb,col])=>{
+      const l=document.createElement('label');
+      const cb=document.createElement('input'); cb.type='checkbox';
+      cb.addEventListener('change',()=>{ if(cb.checked) sel.add(v); else sel.delete(v); sync(); drawCrTrend(); });
+      l.appendChild(cb);
+      if(col){ const sw=document.createElement('span'); sw.className='cr-sw'; sw.style.background=col; l.appendChild(sw); }
+      l.appendChild(document.createTextNode(lb));
+      p.appendChild(l);
+      boxes.push([v,cb]);
+    });
+    d.append(s,p); sync();
+    return d;
+  }
+  const crPickEl=document.getElementById('crPick');
+  if(crPickEl){
+    const pickSum=(n,many)=>a=>a.length===n?'전체':(!a.length?'없음':many(a));
+    crPickEl.append(
+      crDropdown('크레딧', ISSUERS.map(([lb,px,col])=>[px,lb,col]), crSel.iss,
+                 pickSum(ISSUERS.length, a=>a.length===1?a[0][1]:`${a.length}개`)),
+      crDropdown('테너', TENORS.map(t=>[t,t]), crSel.ten,
+                 pickSum(TENORS.length, a=>a.length<=3?a.map(x=>x[1]).join('·'):`${a.length}개`)));
+    const dds=[...crPickEl.querySelectorAll('.cr-dd')];
+    dds.forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) dds.forEach(o=>{ if(o!==d) o.open=false; }); }));
+    document.addEventListener('click',e=>{ dds.forEach(d=>{ if(d.open&&!d.contains(e.target)) d.open=false; }); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') dds.forEach(d=>{ d.open=false; }); });
+  }
+  attachRange('cCrTrend', drawCrTrend, _oldest(SP));
+
+  const T_DISPLAY = ['6M','1Y','1.5Y','2Y','3Y','5Y'];
+  const ytmDsets = [
+    {label:'KTB', data:T_DISPLAY.map(t=>L[t]??null),
+      borderColor:'#94a3b8', borderWidth:3.5, pointRadius:5, fill:false, tension:.3},
+    ...ISSUERS.map(([lb,px,col])=>{
+      return {
+        label: lb,
+        data: T_DISPLAY.map(t=>{
+          const ktb=L[t]??null, sp=sp0[`${px}_${t}`]??null;
+          return (ktb!=null&&sp!=null)?+(ktb+sp/100).toFixed(3):null;
+        }),
+        borderColor: col, borderWidth:2, pointRadius:4, fill:false, tension:.3
+      };
+    })
+  ];
+  const ytmOpts = {...baseOpts('%'), plugins:{...baseOpts('%').plugins,
+    tooltip:{...baseOpts('%').plugins.tooltip,
+      callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y!=null?ctx.parsed.y.toFixed(3):'-'}%`}
+    }
+  }};
+  mkChart('cCrCurve','line',T_DISPLAY, ytmDsets, ytmOpts);
+
+  const MAT_COLS = ['6M','1Y','1.5Y','2Y','3Y','5Y','7Y','10Y'];
+  document.querySelector('#crSpTable tbody').innerHTML = ISSUERS.map(([lb,px])=>
+    `<tr><td class="tc sp sc0">${lb}</td>`+
+    MAT_COLS.map(t=>{
+      const k=`${px}_${t}`, v=sp0[k]??null, hp=HIST_POS_CREDIT[k];
+      const sg=(CR_SIG.cells||{})[k]?.s, sc=sg==='A'?' sig-a':(sg==='B'?' sig-b':'');
+      const at=hp?` class="nm hp-cell${sc}" data-hpk="${k}" data-hpsrc="credit" data-hpn="${lb} ${t}"`:` class="nm${sc}"`;
+      return `<td${at}>${v!=null?v.toFixed(1):'-'}</td>`;
+    }).join('')+`</tr>`
+  ).join('');
+
+  const CHG_TENORS = ['6M','1Y','1.5Y','2Y','3Y'];
+  const spBase = SP[0]?.date;
+  const bpChgCell = v => `<td class="nm ${v==null?'':(v>0?'ps':'ng')}">${v!=null?(v>0?'+':'')+v.toFixed(1):'-'}</td>`;
+  document.querySelector('#crChgTable tbody').innerHTML = ISSUERS.map(([lb,px])=>
+    CHG_TENORS.map((t,ti)=>{
+      const key=`${px}_${t}`;
+      const cur=sp0[key]??null;
+      const rw=calRows(SP, spBase, r=>r[key]);
+      const cg=k=>{ const r=rw[k]; return (cur!=null&&r&&r[key]!=null)?+(cur-r[key]).toFixed(1):null; };
+      const d1=cg('1D'), d1w=cg('1W'), d1m=cg('1M'), dytd=cg('YTD');
+      return `<tr>`+
+        (ti===0?`<td class="tc sp" rowspan="${CHG_TENORS.length}" style="vertical-align:middle;border-right:1px solid var(--bd)">${lb.replace('(','<br>(') }</td>`:'')+
+        `<td class="tc">${t}</td>`+
+        `<td class="nm sp">${cur!=null?cur.toFixed(1):'-'}</td>`+
+        [d1,d1w,d1m,dytd].map(bpChgCell).join('')+`</tr>`;
+    }).join('')
+  ).join('');
+});
+
+runSection('t3', function(){
+  const cdLatest = CD_LATEST;
+
+  const cardDefs=[
+    ['CD 91일',     cdLatest,               chgV(TS_CREDIT,'cd',1),     '%'],
+    ['KOFR (O/N)',  TS_KOFR_RATE[0]?.kofr??null, chgV(TS_KOFR_RATE,'kofr',1), '%'],
+    ['IRS 1Y(CD)', IRS_CUR['1Y'],           chgV(TS_IRS,'1Y',1),        '%'],
+    ['IRS 2Y(CD)', IRS_CUR['2Y'],           chgV(TS_IRS,'2Y',1),        '%'],
+    ['IRS 3Y(CD)', IRS_CUR['3Y'],           chgV(TS_IRS,'3Y',1),        '%'],
+    ['IRS 5Y(CD)', IRS_CUR['5Y'],           chgV(TS_IRS,'5Y',1),        '%'],
+    ['IRS 10Y(CD)',IRS_CUR['10Y'],          chgV(TS_IRS,'10Y',1),       '%'],
+    ['IRS 30Y(CD)',IRS_CUR['30Y']??null,   chgV(TS_IRS,'30Y',1),       '%'],
+  ];
+  document.getElementById('t3-cards').innerHTML = cardDefs.map(([lb,v,dv,u])=>{
+    const vs=v!=null?v.toFixed(3):'-';
+    return `<div class="mc"><div class="lb">${lb}</div><div class="vl">${vs}<span class="un"> ${u}</span></div>${bpDelta(dv)}</div>`;
+  }).join('');
+
+  const IRS_T_ALL=['O/N','1W','3M','6M','1Y','1.5Y','2Y','3Y','4Y','5Y','6Y','7Y','10Y','15Y','20Y'];
+  const IRS_T_SRC=      ['6M','1Y','1.5Y','2Y','3Y','4Y','5Y','6Y','7Y','10Y','15Y','20Y'];
+  const ON_IRS = TS_CALL_RATE[0]?.call ?? null;
+  const irsCdData = [ON_IRS, null, cdLatest, ...IRS_T_SRC.map(t=>IRS_CUR[t]??null)];
+  const dsArr=[
+    {label:'IRS CD91D',data:irsCdData,borderColor:CC.ac,borderWidth:2.5,pointRadius:3,fill:false,tension:.3,spanGaps:true}
+  ];
+  if(HAS_KOFR && Object.keys(KOFR_CUR).length>0) {
+    const kofrData=[null, KOFR_CUR['1W']??null, null, ...IRS_T_SRC.map(t=>KOFR_CUR[t]??null)];
+    dsArr.push({label:'IRS KOFR',data:kofrData,borderColor:CC.am,borderWidth:2,pointRadius:3,fill:false,tension:.3,spanGaps:true});
+  }
+  if(HAS_CRS && Object.keys(CRS_CUR).length>0) {
+    const spot=FX_SPOT.usdkrw;
+    const crsShort={};
+    if(spot && Object.keys(USD_RATES_C).length>0){
+      [['1W','1W',7],['3M','3M',91],['6M','6M',DAYS_6M]].forEach(([lbl,swapKey,days])=>{
+        const usdRate = USD_RATES_C[swapKey]??null;
+        if(usdRate!=null && FX_SWAP_C[swapKey]!=null){
+          const fwd=spot+FX_SWAP_C[swapKey]/100, t=days/365;
+          const usdR=usdRate/100;
+          crsShort[lbl]=+(((fwd/spot)*(1+usdR*t)-1)/t*100).toFixed(3);
+        }
+      });
+    }
+    const crsData=[null, crsShort['1W']??null, crsShort['3M']??null, crsShort['6M']??null,
+                   ...IRS_T_SRC.slice(1).map(t=>CRS_CUR[t]??null)];
+    dsArr.push({label:'CRS',data:crsData,borderColor:CC.rd,borderWidth:2,pointRadius:3,fill:false,tension:.3,spanGaps:true});
+  }
+  const irsOpts=baseOpts('%');
+  irsOpts.scales.x.ticks.autoSkip=false;
+  irsOpts.scales.x.ticks.maxRotation=45;
+  irsOpts.scales.x.ticks.minRotation=innerWidth<600?45:0;
+  irsOpts.scales.y.grace='30%';
+  mkChart('cIrsCurve','line',IRS_T_ALL,dsArr,irsOpts);
+
+  function drawIrsTrend1(from){
+    const W = winTs(TS_IRS, from);
+    mkChart('cIrsTrend1','line',getLbls(W),[
+      {label:'1Y', data:getArr(W,'1Y'), borderColor:CC.ac,     borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:'2Y', data:getArr(W,'2Y'), borderColor:'#eab308', borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:'3Y', data:getArr(W,'3Y'), borderColor:CC.gn,     borderWidth:2,pointRadius:0,fill:false,tension:.3},
+    ], baseOpts('%'));
+  }
+  function drawIrsTrend2(from){
+    const W = winTs(TS_IRS, from);
+    mkChart('cIrsTrend2','line',getLbls(W),[
+      {label:'5Y',  data:getArr(W,'5Y'),  borderColor:CC.og, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:'10Y', data:getArr(W,'10Y'), borderColor:CC.rd, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:'20Y', data:getArr(W,'20Y'), borderColor:CC.pu, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+      {label:'30Y', data:getArr(W,'30Y'), borderColor:CC.cy, borderWidth:2,pointRadius:0,fill:false,tension:.3},
+    ], baseOpts('%'));
+  }
+  attachRange('cIrsTrend1', drawIrsTrend1, _oldest(TS_IRS));
+  attachRange('cIrsTrend2', drawIrsTrend2, _oldest(TS_IRS));
+
+  if(TS_BSW.length>0) {
+    const toBp = v=>v!=null?+(v*100).toFixed(1):null;
+    function drawBswTrend1(from){
+      const W = winTs(TS_BSW, from);
+      const lbl = getLbls(W);
+      mkChart('cBswTrend1','line',lbl,[
+        {label:'1Y', data:getArr(W,'bsw_1y').map(toBp), borderColor:CC.ac,     borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'2Y', data:getArr(W,'bsw_2y').map(toBp), borderColor:'#eab308', borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'3Y', data:getArr(W,'bsw_3y').map(toBp), borderColor:CC.gn,     borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    }
+    function drawBswTrend2(from){
+      const W = winTs(TS_BSW, from);
+      const lbl = getLbls(W);
+      mkChart('cBswTrend2','line',lbl,[
+        {label:'5Y',  data:getArr(W,'bsw_5y').map(toBp),  borderColor:CC.og, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'10Y', data:getArr(W,'bsw_10y').map(toBp), borderColor:CC.rd, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'20Y', data:getArr(W,'bsw_20y').map(toBp), borderColor:CC.pu, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'30Y', data:getArr(W,'bsw_30y').map(toBp), borderColor:CC.cy, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    }
+    function drawMsbBsw2y(from){
+      const W = winTs(TS_BSW, from);
+      const lbl = getLbls(W);
+      mkChart('cMsbBsw2y','line',lbl,[
+        {label:'1Y', data:getArr(W,'msb_bsw_1y').map(toBp), borderColor:CC.ac, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'2Y', data:getArr(W,'msb_bsw_2y').map(toBp), borderColor:CC.pk, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'3Y', data:getArr(W,'msb_bsw_3y').map(toBp), borderColor:CC.gn, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    }
+    function drawMsbKtb2y(from){
+      const W = winTs(TS_FIN, from);
+      const lbl = [...W].reverse().map(r=>r.date);
+      const premOf=t=>[...W].reverse().map(r=>{
+        const k=KTB_BY_DATE[r.date]?.[t];
+        return (r[t]!=null && k!=null) ? +((r[t]-k)*100).toFixed(1) : null;
+      });
+      mkChart('cMsbKtb2y','line',lbl,[
+        {label:'1Y', data:premOf('1Y'), borderColor:CC.am, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'2Y', data:premOf('2Y'), borderColor:CC.cy, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        {label:'3Y', data:premOf('3Y'), borderColor:CC.pu, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+    }
+    attachRange('cBswTrend1', drawBswTrend1, _oldest(TS_BSW));
+    attachRange('cBswTrend2', drawBswTrend2, _oldest(TS_BSW));
+    attachRange('cMsbBsw2y', drawMsbBsw2y, _oldest(TS_BSW));
+    attachRange('cMsbKtb2y', drawMsbKtb2y, _oldest(TS_FIN));
+  } else {
+    ['cBswTrend1','cBswTrend2','cMsbBsw2y','cMsbKtb2y'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el) el.parentElement.innerHTML='<div style="color:var(--tx3);padding:40px;text-align:center">데이터 수집 대기 중<br><small>다음 업데이트 후 표시됩니다</small></div>';
+    });
+  }
+
+  const kofrRateByDate={};
+  TS_KOFR_RATE.forEach(r=>{ if(r.kofr!=null) kofrRateByDate[r.date]=r.kofr; });
+  function drawCdKofr(from){
+    const W=winTs(TS_CREDIT, from);
+    const cdLbl=getLbls(W);
+    const kofrRateAligned=cdLbl.map(d=>kofrRateByDate[d]??null);
+    const cdDs=[
+      {label:'기준금리',data:getArr(W,'base_rate'),borderColor:CC.rd, borderWidth:2,  pointRadius:0,fill:false,tension:.3,borderDash:[6,3]},
+      {label:'CD 91일', data:getArr(W,'cd'),        borderColor:CC.ac, borderWidth:2.5,pointRadius:0,fill:false,tension:.3},
+    ];
+    if(TS_KOFR_RATE.length>0) cdDs.push({label:'KOFR',data:kofrRateAligned,borderColor:'#94a3b8',borderWidth:1.5,pointRadius:0,fill:false,tension:.3});
+    mkChart('cCdKofr','line',cdLbl,cdDs,baseOpts('%'));
+  }
+  attachRange('cCdKofr', drawCdKofr, _oldest(TS_CREDIT));
+
+  const IRS_PTS = [
+    [0.0, cdLatest],
+    [0.5,  IRS_CUR['6M']],  [1.0,  IRS_CUR['1Y']],
+    [1.5,  IRS_CUR['1.5Y']],[2.0,  IRS_CUR['2Y']],
+    [3.0,  IRS_CUR['3Y']],  [4.0,  IRS_CUR['4Y']],
+    [5.0,  IRS_CUR['5Y']],  [6.0,  IRS_CUR['6Y']],
+    [7.0,  IRS_CUR['7Y']],  [8.0,  IRS_CUR['8Y']],
+    [9.0,  IRS_CUR['9Y']],  [10.0, IRS_CUR['10Y']],
+    [12.0, IRS_CUR['12Y']], [15.0, IRS_CUR['15Y']],
+    [20.0, IRS_CUR['20Y']],
+  ].filter(([,r])=>r!=null);
+
+  function irsAt(t) {
+    if(!IRS_PTS.length) return null;
+    if(t<=IRS_PTS[0][0]) return IRS_PTS[0][1];
+    if(t>=IRS_PTS[IRS_PTS.length-1][0]) return IRS_PTS[IRS_PTS.length-1][1];
+    for(let i=0;i<IRS_PTS.length-1;i++) {
+      const [y0,r0]=IRS_PTS[i],[y1,r1]=IRS_PTS[i+1];
+      if(t>=y0&&t<=y1) return r0+(r1-r0)*(t-y0)/(y1-y0);
+    }
+    return null;
+  }
+  function fwdAt(startY, durY) {
+    const t1=startY, t2=startY+durY;
+    const r1=t1===0?(cdLatest??null):irsAt(t1), r2=irsAt(t2);
+    if(r1==null||r2==null||durY<=0) return null;
+    return (r2*t2-r1*t1)/durY;
+  }
+
+  const FWD_STARTS = [[0.25,'3M'],[0.5,'6M'],[0.75,'9M'],[1,'1Y'],[1.5,'1.5Y'],[2,'2Y'],[3,'3Y'],[5,'5Y'],[7,'7Y'],[10,'10Y']];
+  const FWD_DURS   = [[0.25,'3M'],[0.5,'6M'],[0.75,'9M'],[1,'1Y'],[1.5,'1.5Y'],[2,'2Y'],[3,'3Y'],[5,'5Y'],[10,'10Y']];
+  document.querySelector('#fwdTable tbody').innerHTML = FWD_DURS.map(([dur,durLbl])=>
+    `<tr><td class="tc sp sc0">${durLbl}</td>`+
+    FWD_STARTS.map(([st])=>{
+      const v=fwdAt(st,dur);
+      return `<td class="nm">${v!=null?v.toFixed(3):'-'}</td>`;
+    }).join('')+`</tr>`
+  ).join('');
+
+  (function(){
+    const fwdTbl=document.getElementById('fwdTable');
+    if(!fwdTbl) return;
+    const clearFwd=()=>fwdTbl.querySelectorAll('.fwd-rh,.fwd-ch,.fwd-cc')
+      .forEach(c=>c.classList.remove('fwd-rh','fwd-ch','fwd-cc'));
+    fwdTbl.addEventListener('click',e=>{
+      const cell=e.target.closest('td,th');
+      if(!cell||!fwdTbl.contains(cell)) return;
+      if(cell.classList.contains('fwd-cc')){ clearFwd(); return; }
+      const ci=cell.cellIndex;
+      clearFwd();
+      cell.parentElement.querySelectorAll('td,th').forEach(c=>c.classList.add('fwd-rh'));
+      fwdTbl.querySelectorAll('tr').forEach(r=>{ const c=r.children[ci]; if(c) c.classList.add('fwd-ch'); });
+      cell.classList.remove('fwd-rh','fwd-ch');
+      cell.classList.add('fwd-cc');
+    });
+  })();
+
+  const IRS_CHG_TENORS=['6M','9M','1Y','1.5Y','2Y','3Y','5Y','10Y','20Y','30Y'];
+  const irsBase = TS_IRS[0]?.date;
+  function irsValAt(rec, tenor) {
+    if(!rec) return null;
+    if(tenor==='9M') {
+      const m6=rec['6M'], y1=rec['1Y'];
+      return (m6!=null&&y1!=null) ? +((m6+y1)/2).toFixed(4) : null;
+    }
+    return rec[tenor]??null;
+  }
+  const irsBp=v=>`<td class="nm ${bpCls(v)}">${bpStr(v)}</td>`;
+  const cdBase = TS_CREDIT[0]?.date;
+  const cdCur  = CD_LATEST;
+  const cdRw   = calRows(TS_CREDIT, cdBase, r=>r.cd??null);
+  const cdCg   = k=>{ const r=cdRw[k]; const ov=r?(r.cd??null):null; return (cdCur!=null&&ov!=null)?+(cdCur-ov).toFixed(4):null; };
+  const cdRow  = `<tr><td class="tc">CD 91일</td>`+
+    `<td class="nm sp">${cdCur!=null?cdCur.toFixed(4):'-'}</td>`+
+    [cdCg('1D'),cdCg('1W'),cdCg('1M'),cdCg('YTD')].map(irsBp).join('')+`</tr>`;
+  document.querySelector('#irsChgTable tbody').innerHTML = cdRow + IRS_CHG_TENORS.map(tenor=>{
+    const cur = irsValAt(TS_IRS[0], tenor);
+    const rw=calRows(TS_IRS, irsBase, r=>irsValAt(r,tenor));
+    const cg=k=>{ const r=rw[k]; const ov=r?irsValAt(r,tenor):null; return (cur!=null&&ov!=null)?+(cur-ov).toFixed(4):null; };
+    const d1=cg('1D'), d1w=cg('1W'), d1m=cg('1M'), dytd=cg('YTD');
+    return `<tr><td class="tc">${tenor}</td>`+
+      `<td class="nm sp">${cur!=null?cur.toFixed(4):'-'}</td>`+
+      [d1,d1w,d1m,dytd].map(irsBp).join('')+`</tr>`;
+  }).join('');
+
+  const BSW_TENORS=[
+    ['1Y','bsw_1y'],['2Y','bsw_2y'],['3Y','bsw_3y'],
+    ['통안1년','msb_bsw_1y'],['통안2년','msb_bsw_2y'],['통안3년','msb_bsw_3y'],
+    ['5Y','bsw_5y'],['10Y','bsw_10y'],['20Y','bsw_20y'],['30Y','bsw_30y'],
+  ];
+  const bswBase = TS_BSW[0]?.date;
+  document.querySelector('#bswChgTable tbody').innerHTML = BSW_TENORS.map(([label,key])=>{
+    const cur  = TS_BSW[0]?.[key];
+    const rw=calRows(TS_BSW, bswBase, r=>r[key]);
+    const cg=k=>{ const r=rw[k]; return (cur!=null&&r&&r[key]!=null)?+(cur-r[key]).toFixed(4):null; };
+    const d1=cg('1D'), d1w=cg('1W'), d1m=cg('1M'), dytd=cg('YTD');
+    const bp=v=>`<td class="nm ${bpCls(v)}">${bpStr(v)}</td>`;
+    return `<tr><td class="tc">${label}</td>`+
+      `<td class="nm sp">${bpStr(cur)}</td>`+
+      [d1,d1w,d1m,dytd].map(bp).join('')+`</tr>`;
+  }).join('');
+});
+
+runSection('t4', function(){
+  const FX_PAIRS=[
+    {pair:'USD/KRW', key:'usdkrw', label:'USDKRW', unit:'원', ts:TS_FX},
+    {pair:'EUR/KRW', key:'eurkrw', label:'EURKRW', unit:'원', ts:TS_EURKRW},
+    {pair:'JPY/KRW', key:'jpykrw', label:'JPYKRW', unit:'원', ts:TS_JPYKRW},
+    {pair:'CNH/KRW', key:'cnhkrw', label:'CNHKRW', unit:'원', ts:TS_CNHKRW},
+    {pair:'GBP/KRW', key:'gbpkrw', label:'GBPKRW', unit:'원', ts:TS_GBPKRW},
+  ];
+  const fxData = FX_PAIRS.map(p=>{
+    const e = fxEod(p.ts);
+    const cur = e.cur ?? FX_SPOT[p.key] ?? FX_ALT[p.key] ?? null;
+    return {...p, rate:cur, prev:e.prev, asof:e.date};
+  });
+  {
+    const ue=fxEod(TS_FX), je=fxEod(TS_JPYKRW);
+    const ujCur =(ue.cur&&je.cur&&je.cur>0)?+(ue.cur*100/je.cur).toFixed(2):null;
+    const ujPrev=(ue.prev&&je.prev&&je.prev>0)?+(ue.prev*100/je.prev).toFixed(2):null;
+    fxData.splice(3,0,{pair:'USD/JPY',key:'usdjpy',label:'USDJPY',unit:'',rate:ujCur,prev:ujPrev,ts:[]});
+  }
+  document.getElementById('t4-cards').innerHTML = fxData.map(fx=>{
+    if(!fx.rate) return `<div class="mc"><div class="lb">${fx.label}</div><div class="vl" style="color:var(--tx3)">N/A</div><div class="dl nc" style="font-size:10px">미연결</div></div>`;
+    let deltaHtml='';
+    if(fx.prev!=null){
+      const chg=+(fx.rate-fx.prev).toFixed(2);
+      const cls=chg>0?'up':(chg<0?'dn':'nc');
+      const unitStr=fx.unit?` ${fx.unit}`:'';
+      deltaHtml=`<div class="dl ${cls}">${chg>0?'+':''}${chg.toFixed(2)}${unitStr}</div>`;
+    }
+    return `<div class="mc"><div class="lb">${fx.label}</div>
+      <div class="vl">${fx.rate.toLocaleString('ko-KR',{minimumFractionDigits:2})}</div>
+      ${deltaHtml}</div>`;
+  }).join('');
+
+  const spot = fxData.find(f=>f.pair==='USD/KRW')?.rate ?? null;
+
+  function movAvg(arr,n){
+    const out=new Array(arr.length).fill(null);
+    let sum=0,cnt=0; const q=[];
+    for(let i=0;i<arr.length;i++){
+      const v=arr[i]; q.push(v); if(v!=null){sum+=v;cnt++;}
+      if(q.length>n){ const o=q.shift(); if(o!=null){sum-=o;cnt--;} }
+      out[i]=(q.length===n && cnt>=n*0.8)?sum/cnt:null;
+    }
+    return out;
+  }
+  const MA_DEF=[[20,'#94a3b8'],[60,'#3b82f6'],[200,'#ef4444']];
+  function maDatasets(arr){
+    return MA_DEF.map(([n,c])=>({label:'MA'+n,data:movAvg(arr,n),borderColor:c,borderWidth:1.4,pointRadius:0,fill:false,tension:0}));
+  }
+  function fxPlot(lbls, priceArr, from){
+    from = from || DEFAULT_FROM;
+    const ma = maDatasets(priceArr);
+    let s = lbls.findIndex(d=>d>=from);
+    if(s<0) s=lbls.length;
+    return { labels: lbls.slice(s), price: priceArr.slice(s),
+              ma: ma.map(ds=>({...ds, data: ds.data.slice(s)})) };
+  }
+  function fxOpts(dec){
+    const b=baseOpts('');
+    return {...b, scales:{...b.scales, y:{...b.scales.y, ticks:{color:'#5c6b85',font:FONT,callback:v=>v.toFixed(dec)}}}};
+  }
+
+  function drawUsdKrw(from){
+    if(TS_FX.length>0) {
+      const fxArr = getArr(TS_FX,'close');
+      const P = fxPlot(getLbls(TS_FX), fxArr, from);
+      mkChart('cUsdKrw','line',P.labels,[
+        {label:'USD/KRW', data:P.price, borderColor:CC.am, borderWidth:1.0, pointRadius:0,fill:false,tension:.3},
+        ...P.ma,
+      ], fxOpts(0));
+    } else {
+      const el=document.getElementById('cUsdKrw');
+      if(el) el.parentElement.innerHTML='<div style="color:var(--am);padding:40px;text-align:center">⚠ USD/KRW 데이터 없음</div>';
+    }
+  }
+  attachRange('cUsdKrw', drawUsdKrw, _oldest(TS_FX));
+
+  (function(){
+    const SERIES=[
+      {code:'DXY', label:'달러인덱스(DXY)', color:CC.wt,  width:2.6, inv:false},
+      {code:'KRW', label:'원(KRW)',         color:CC.am,  width:1.6, inv:true},
+      {code:'EUR', label:'유로(EUR)',       color:CC.pu,  width:1.4, inv:true},
+      {code:'JPY', label:'엔(JPY)',         color:CC.pk,  width:1.4, inv:true},
+      {code:'CNY', label:'위안(CNY)',       color:CC.lm,  width:1.4, inv:true},
+    ].filter(s=>Array.isArray(TS_USD_FX[s.code]) && TS_USD_FX[s.code].length>1);
+    const wrap=document.getElementById('cUsdStrengthWrap');
+    if(!SERIES.length){
+      if(wrap) wrap.innerHTML='<div style="color:var(--tx3);padding:40px;text-align:center">데이터 수집 대기 중 — 다음 업데이트 후 표시됩니다</div>';
+      return;
+    }
+    const idx={};
+    SERIES.forEach(s=>{ const m={}; TS_USD_FX[s.code].forEach(r=>{ if(r.close!=null) m[r.date]=r.close; }); idx[s.code]=m; });
+    const allDates=[...new Set([].concat(...SERIES.map(s=>Object.keys(idx[s.code]))))].sort();
+    const bo=baseOpts('');
+    const opts={...bo,
+      plugins:{...bo.plugins, tooltip:{...bo.plugins.tooltip,
+        callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y!=null?ctx.parsed.y.toFixed(2):'-'} (${ctx.parsed.y!=null?(ctx.parsed.y>=100?'+':'')+(ctx.parsed.y-100).toFixed(2)+'%':'-'})`}}},
+      scales:{...bo.scales, y:{...bo.scales.y, ticks:{color:'#5c6b85',font:FONT,callback:v=>v.toFixed(0)}}}};
+    const RANGES={'3M':63,'6M':126,'1Y':252,'3Y':756};
+    const N=allDates.length;
+    function draw(days){
+      const lbls=allDates.slice(Math.max(0,N-days));
+      const ds=SERIES.map(s=>{
+        const m=idx[s.code];
+        let base=null;
+        for(const d of lbls){ if(m[d]!=null){ base=m[d]; break; } }
+        const data=lbls.map(d=>{
+          if(m[d]==null||!base) return null;
+          return s.inv ? +(base/m[d]*100).toFixed(2) : +(m[d]/base*100).toFixed(2);
+        });
+        return {label:s.label, data, borderColor:s.color, borderWidth:s.width, pointRadius:0, fill:false, tension:.25, spanGaps:true};
+      });
+      mkChart('cUsdStrength','line',lbls,ds,opts);
+    }
+    const btnWrap=document.getElementById('usdStrengthBtns');
+    const avail=Object.keys(RANGES).filter(k=> RANGES[k] <= N);
+    if(!avail.length){ draw(N); return; }
+    const _usdDef=avail.includes('1Y')?'1Y':avail[avail.length-1];
+    makeToggleBar(btnWrap, avail, _usdDef, k=>draw(RANGES[k]));
+    draw(RANGES[_usdDef]);
+  })();
+
+  const usdByDate={};  TS_FX.forEach(r=>{ if(r.close!=null) usdByDate[r.date]=r.close; });
+  const jpyByDate={};  TS_JPYKRW.forEach(r=>{ if(r.close!=null) jpyByDate[r.date]=r.close; });
+  const eurByDate={};  TS_EURKRW.forEach(r=>{ if(r.close!=null) eurByDate[r.date]=r.close; });
+  const cnhByDate={};  TS_CNHKRW.forEach(r=>{ if(r.close!=null) cnhByDate[r.date]=r.close; });
+
+  function drawJpyKrw(from){
+    if(TS_JPYKRW.length<=0) return;
+    const jpyData = getArr(TS_JPYKRW,'close');
+    const P = fxPlot(getLbls(TS_JPYKRW), jpyData, from);
+    mkChart('cJpyKrw','line',P.labels,[
+      {label:'JPY/KRW(100엔)', data:P.price, borderColor:CC.cy, borderWidth:1.0, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(1));
+  }
+  function drawUsdJpy(from){
+    if(!(TS_JPYKRW.length>0 && TS_FX.length>0)) return;
+    const jpyLbl = getLbls(TS_JPYKRW);
+    const ujData = jpyLbl.map(d=>{
+      const u=usdByDate[d], j=jpyByDate[d];
+      return (u!=null&&j!=null&&j>0)?+(u*100/j).toFixed(2):null;
+    });
+    const P = fxPlot(jpyLbl, ujData, from);
+    mkChart('cUsdJpy','line',P.labels,[
+      {label:'USD/JPY', data:P.price, borderColor:CC.pk, borderWidth:1.0, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(1));
+  }
+  function drawCnhKrw(from){
+    if(TS_CNHKRW.length<=0) return;
+    const cnhData = getArr(TS_CNHKRW,'close');
+    const P = fxPlot(getLbls(TS_CNHKRW), cnhData, from);
+    mkChart('cCnhKrw','line',P.labels,[
+      {label:'CNH/KRW', data:P.price, borderColor:CC.gn, borderWidth:1.0, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(1));
+  }
+  function drawUsdCnh(from){
+    if(!(TS_CNHKRW.length>0 && TS_FX.length>0)) return;
+    const cnhLbl = getLbls(TS_CNHKRW);
+    const ucData = cnhLbl.map(d=>{
+      const u=usdByDate[d], c=cnhByDate[d];
+      return (u!=null&&c!=null&&c>0)?+(u/c).toFixed(4):null;
+    });
+    const P = fxPlot(cnhLbl, ucData, from);
+    mkChart('cUsdCnh','line',P.labels,[
+      {label:'USD/CNH', data:P.price, borderColor:CC.lm, borderWidth:1.0, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(2));
+  }
+  function drawEurKrw(from){
+    if(TS_EURKRW.length<=0) return;
+    const eurData = getArr(TS_EURKRW,'close');
+    const P = fxPlot(getLbls(TS_EURKRW), eurData, from);
+    mkChart('cEurKrw','line',P.labels,[
+      {label:'EUR/KRW', data:P.price, borderColor:CC.pu, borderWidth:1.0, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(0));
+  }
+  function drawEurUsd(from){
+    if(!(TS_EURKRW.length>0 && TS_FX.length>0)) return;
+    const eurLbl = getLbls(TS_EURKRW);
+    const euData = eurLbl.map(d=>{
+      const e=eurByDate[d], u=usdByDate[d];
+      return (e!=null&&u!=null&&u>0)?+(e/u).toFixed(4):null;
+    });
+    const P = fxPlot(eurLbl, euData, from);
+    mkChart('cEurUsd','line',P.labels,[
+      {label:'EUR/USD', data:P.price, borderColor:CC.wt, borderWidth:1.2, pointRadius:0, fill:false, tension:.3},
+      ...P.ma,
+    ], fxOpts(3));
+  }
+  if(TS_JPYKRW.length>0)                     attachRange('cJpyKrw', drawJpyKrw, _oldest(TS_JPYKRW));
+  if(TS_JPYKRW.length>0 && TS_FX.length>0)   attachRange('cUsdJpy', drawUsdJpy, _oldest(TS_JPYKRW));
+  if(TS_CNHKRW.length>0)                     attachRange('cCnhKrw', drawCnhKrw, _oldest(TS_CNHKRW));
+  if(TS_CNHKRW.length>0 && TS_FX.length>0)   attachRange('cUsdCnh', drawUsdCnh, _oldest(TS_CNHKRW));
+  if(TS_EURKRW.length>0)                     attachRange('cEurKrw', drawEurKrw, _oldest(TS_EURKRW));
+  if(TS_EURKRW.length>0 && TS_FX.length>0)   attachRange('cEurUsd', drawEurUsd, _oldest(TS_EURKRW));
+
+  const SWAP_TENORS=[{tenor:'1W',days:7},{tenor:'1M',days:30},{tenor:'3M',days:91},{tenor:'6M',days:DAYS_6M},{tenor:'1Y',days:365}];
+  document.getElementById('fxSwapRows').innerHTML = SWAP_TENORS.map(r=>{
+    const cur=FX_SWAP_C[r.tenor]??null;
+    if(cur==null) return `<tr><td class="tc">${r.tenor}</td><td class="nm" colspan="2" style="color:var(--tx3)">데이터 없음</td></tr>`;
+    const ann=spot?+((cur/100/spot)*(365/r.days)*100).toFixed(2):null;
+    return `<tr><td class="tc">${r.tenor}</td><td class="nm sp">${cur>0?'+':''}${cur}</td><td class="nm">${ann!=null?ann+'%':'-'}</td></tr>`;
+  }).join('');
+
+  const ktbFutEl = document.getElementById('ktbFutRows');
+  if(KTB_FUT_CUR && (KTB_FUT_CUR.ktb3y_price||KTB_FUT_CUR.ktb10y_price)) {
+    const fmtOI  = v => v!=null ? Math.round(v).toLocaleString()+'계약' : '-';
+    const fmtTk  = v => v!=null ? (v/0.01).toFixed(1)+'틱' : '-';
+    let rows='';
+    if(KTB_FUT_CUR.ktb3y_price!=null)  rows+=`<tr><td class="tc sp">3년선물 <span style="color:var(--tx3);font-size:10px">근월물</span></td><td class="nm">${KTB_FUT_CUR.ktb3y_price?.toFixed(2)??'-'}</td><td class="nm" style="color:var(--tx2)">${fmtOI(KTB_FUT_CUR.ktb3y_oi)}</td><td class="nm" style="color:${KTB_FUT_CUR.ktb3y_spread>0?'var(--rd)':KTB_FUT_CUR.ktb3y_spread<0?'var(--cy)':'var(--tx2)'}">${fmtTk(KTB_FUT_CUR.ktb3y_spread)}</td></tr>`;
+    if(KTB_FUT_CUR.ktb10y_price!=null) rows+=`<tr><td class="tc sp">10년선물 <span style="color:var(--tx3);font-size:10px">근월물</span></td><td class="nm">${KTB_FUT_CUR.ktb10y_price?.toFixed(2)??'-'}</td><td class="nm" style="color:var(--tx2)">${fmtOI(KTB_FUT_CUR.ktb10y_oi)}</td><td class="nm" style="color:${KTB_FUT_CUR.ktb10y_spread>0?'var(--rd)':KTB_FUT_CUR.ktb10y_spread<0?'var(--cy)':'var(--tx2)'}">${fmtTk(KTB_FUT_CUR.ktb10y_spread)}</td></tr>`;
+    ktbFutEl.innerHTML = rows;
+  } else {
+    ktbFutEl.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--tx3);padding:12px">데이터 없음</td></tr>';
+  }
+
+  const fxFutEl = document.getElementById('fxFutRows');
+  if(USD_FUT_CUR && USD_FUT_CUR.usd_price!=null) {
+    const futDate = USD_FUT_CUR.date;
+    const spotRow = TS_FX_MAIN.find(r=>r.date===futDate);
+    const spot = spotRow?.close ?? null;
+    const basis = (spot!=null) ? (USD_FUT_CUR.usd_price - spot) : null;
+    const basisStr = basis!=null ? (basis>=0?'+':'')+basis.toFixed(2)+'원' : '-';
+    const basisColor = basis==null?'var(--tx2)':basis>0?'var(--am)':basis<0?'var(--cy)':'var(--tx2)';
+    const spreadStr = USD_FUT_CUR.usd_spread!=null ? (USD_FUT_CUR.usd_spread>=0?'+':'')+USD_FUT_CUR.usd_spread.toFixed(3)+'원' : '-';
+    const spreadColor = USD_FUT_CUR.usd_spread==null?'var(--tx2)':USD_FUT_CUR.usd_spread>0?'var(--rd)':USD_FUT_CUR.usd_spread<0?'var(--cy)':'var(--tx2)';
+    fxFutEl.innerHTML = `<tr><td class="tc sp">USD선물 <span style="color:var(--tx3);font-size:10px">근월물</span></td><td class="nm">${USD_FUT_CUR.usd_price.toFixed(2)}</td><td class="nm" style="color:${basisColor}">${basisStr}</td><td class="nm" style="color:${spreadColor}">${spreadStr}</td></tr>`;
+  } else {
+    fxFutEl.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--tx3);padding:12px">데이터 없음</td></tr>';
+  }
+
+  const FX_CHG_ROWS=[
+    {
+      label:'USD/KRW SPOT', unit:'원',
+      cur:  TS_FX[0]?.close??null,
+      ts:   TS_FX, val: r=>r.close??null,
+      fmt:  v=>v!=null?v.toFixed(2):'-',
+      dp:2,
+    },
+    ...SWAP_TENORS.map(s=>{
+      const key=s.tenor;
+      return {
+        label:key, unit:'pip',
+        cur:  FX_SWAP_C[key]??null,
+        ts:   TS_FX_SWAP, val: r=>r[key]??null,
+        fmt:  v=>v!=null?(v>0?'+':'')+v.toFixed(2):'-',
+        dp:2,
+        sep: key==='1W',
+      };
+    }),
+  ];
+  const bpCell=v=>`<td class="nm ${v==null?'':(v>0?'ps':'ng')}">${v!=null?(v>0?'+':'')+v.toFixed(2):'-'}</td>`;
+  document.querySelector('#fxChgTable tbody').innerHTML = FX_CHG_ROWS.map(row=>{
+    const c=row.cur;
+    const rw=calRows(row.ts, row.ts[0]?.date, row.val);
+    const cg=k=>{ const r=rw[k]; const ov=r?row.val(r):null; return (c!=null&&ov!=null)?+(c-ov).toFixed(row.dp):null; };
+    const d1=cg('1D'), d1w=cg('1W'), d1m=cg('1M'), dytd=cg('YTD');
+    const sepStyle=row.sep?` style="border-top:2px double var(--bd)"`:``;
+    return `<tr${sepStyle}><td class="tc sp sc0">${row.label}</td>`+
+      `<td class="nm sp sc1">${row.fmt(c)}</td>`+
+      [d1,d1w,d1m,dytd].map(bpCell).join('')+`</tr>`;
+  }).join('');
+});
+
+runSection('t4', function(){
+  if(!TS_KTB_FUT||!TS_KTB_FUT.length) return;
+  const cut=new Date(); cut.setFullYear(cut.getFullYear()-1);
+  const cutStr=`${cut.getFullYear()}-${_pad2(cut.getMonth()+1)}-${_pad2(cut.getDate())}`;
+  const rows=[...TS_KTB_FUT].filter(r=>r.date>=cutStr).reverse();
+  if(rows.length<2) return;
+  const labels=rows.map(r=>r.date);
+  const GRID='rgba(255,255,255,0.05)';
+
+  function _thirdTue(y,m){
+    const d=new Date(Date.UTC(y,m,1));
+    const firstTue=1+((2-d.getUTCDay()+7)%7);
+    return new Date(Date.UTC(y,m,firstTue+14)).toISOString().slice(0,10);
+  }
+  const rollIdx=(function(){
+    const out=[], lo=labels[0], hi=labels[labels.length-1];
+    for(let y=+lo.slice(0,4); y<=+hi.slice(0,4); y++) for(const m of [2,5,8,11]){
+      const s=_thirdTue(y,m);
+      if(s<lo||s>hi) continue;
+      let i=labels.indexOf(s);
+      if(i<0) i=labels.findIndex(l=>l>=s);
+      if(i>=0) out.push(i);
+    }
+    return out;
+  })();
+  const rollLinePlugin={
+    id:'rollLines',
+    afterDraw(chart){
+      const x=chart.scales.x, area=chart.chartArea;
+      if(!x||!area) return;
+      const c=chart.ctx; c.save();
+      c.strokeStyle='rgba(148,163,184,0.40)'; c.lineWidth=1; c.setLineDash([4,4]);
+      rollIdx.forEach(i=>{
+        const px=x.getPixelForValue(i);
+        if(px==null||isNaN(px)) return;
+        c.beginPath(); c.moveTo(px,area.top); c.lineTo(px,area.bottom); c.stroke();
+      });
+      c.restore();
+    }
+  };
+  const futBaseOpts={
+    responsive:true, maintainAspectRatio:false,
+    animation:false,
+    plugins:{legend:{display:false},tooltip:{intersect:false,mode:'index'}},
+  };
+
+  function makeCum(vals){
+    const absV=vals.filter(v=>v!==null).map(v=>Math.abs(v)).sort((a,b)=>a-b);
+    const med=absV.length?absV[Math.floor(absV.length/2)]:1;
+    const thr=Math.max(med*6,1);
+    let s=0; const out=[];
+    for(const v of vals){
+      if(v===null){out.push(null);continue;}
+      if(Math.abs(v)>thr){s=0;out.push(0);}
+      else{s+=v;out.push(s);}
+    }
+    return out;
+  }
+
+  function makeFutChart(priceKey,oiKey,fnetKey,priceId,oiId,lineColor){
+    const prices=rows.map(r=>r[priceKey]??null);
+    const ois=rows.map(r=>r[oiKey]??null);
+    const rawOiDelta=ois.map((v,i)=>(i===0||v==null||ois[i-1]==null)?null:v-ois[i-1]);
+    const oiCum=makeCum(rawOiDelta);
+    const fnets=rows.map(r=>r[fnetKey]!=null?r[fnetKey]/1e8:null);
+    const fnetCum=makeCum(fnets);
+    const hasFnet=fnetCum.some(v=>v!==null&&v!==0);
+
+    const valid=prices.filter(v=>v!=null);
+    const avg=valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null;
+
+    const pc=document.getElementById(priceId)?.getContext('2d');
+    if(pc) new Chart(pc,{
+      type:'line',
+      plugins:[rollLinePlugin],
+      data:{labels,datasets:[
+        {label:'종가',data:prices,borderColor:lineColor,borderWidth:1.5,pointRadius:0,tension:0.15,fill:false},
+        ...(avg!=null?[{label:'1년 평균',data:prices.map(()=>avg),borderColor:'rgba(234,179,8,0.65)',borderWidth:1.5,borderDash:[5,4],pointRadius:0,fill:false}]:[]),
+      ]},
+      options:{...futBaseOpts,scales:{
+        x:{ticks:{maxTicksLimit:12,font:{size:9}},grid:{color:GRID}},
+        y:{ticks:{font:{size:9}},grid:{color:GRID}},
+      }},
+    });
+
+    const oiAbsMax=Math.max(1,...oiCum.filter(v=>v!=null).map(v=>Math.abs(v)));
+    const fnetAbsMax=Math.max(1,...fnetCum.filter(v=>v!=null).map(v=>Math.abs(v)));
+    const fnetScale=oiAbsMax/fnetAbsMax;
+    const fnetScaled=fnetCum.map(v=>v!=null?+(v*fnetScale).toFixed(1):null);
+    const oc=document.getElementById(oiId)?.getContext('2d');
+    if(oc) new Chart(oc,{
+      type:'line',
+      data:{labels,datasets:[
+        {
+          label:'미결제 누적(계약)',
+          data:oiCum,
+          borderColor:CC.am,
+          borderWidth:1.5,
+          pointRadius:0,
+          tension:0.2,
+          fill:false,
+        },
+        {
+          label:'외인순매수 누적(스케일)',
+          data:hasFnet?fnetScaled:fnetScaled.map(()=>null),
+          borderColor:CC.gn,
+          borderWidth:1.5,
+          pointRadius:0,
+          tension:0.2,
+          fill:false,
+        },
+      ]},
+      options:{...futBaseOpts,
+        plugins:{
+          legend:{display:true,labels:{color:'#94a3b8',font:{size:9},boxWidth:10,padding:6}},
+          tooltip:{
+            intersect:false,mode:'index',
+            callbacks:{
+              label:(ctx)=>{
+                if(ctx.datasetIndex===0) return `미결제 누적: ${Math.round(ctx.raw)}계약`;
+                const orig=fnetCum[ctx.dataIndex];
+                return `외인순매수 누적: ${orig!=null?Math.round(orig)+'억원':'-'}`;
+              },
+            },
+          },
+        },
+        scales:{
+          x:{ticks:{display:false},grid:{display:false}},
+          y:{ticks:{font:{size:9},maxTicksLimit:4,callback:v=>v>=0?'+'+Math.round(v):String(Math.round(v))},grid:{color:ctx=>ctx.tick.value===0?'rgba(255,255,255,0.55)':GRID,lineWidth:ctx=>ctx.tick.value===0?2:1}},
+        },
+      },
+    });
+  }
+
+  makeFutChart('ktb3y_price','ktb3y_oi','ktb3y_fnet','cKtb3yPrice','cKtb3yOI','rgba(96,165,250,0.9)');
+  makeFutChart('ktb10y_price','ktb10y_oi','ktb10y_fnet','cKtb10yPrice','cKtb10yOI','rgba(167,139,250,0.9)');
+});
+
+runSection('t6', function(){
+  const AUCTIONS=DATA.auctions_current;
+
+  const Y=DATA.cur_year,M=DATA.cur_month;
+  const HOLIDAYS = DATA.kr_holidays;
+  const BOK_MEETINGS = DATA.bok_meetings_all;
+
+  renderMonthGrid({ year:Y, month:M, holidays:HOLIDAYS,
+    container:document.getElementById('auctionCal'),
+    cell:(c)=>{
+      const dayAucs=AUCTIONS.filter(a=>a.date===c.dateStr);
+      const hasDone=dayAucs.some(a=>a.status==='완료');
+      const isBok=BOK_MEETINGS.includes(c.dateStr);
+      let body = isBok?`<span class="cal-bok">금통위</span>`:'';
+      dayAucs.forEach(a=>{
+        const cls2=a.status==='완료'?'done':'sched';
+        const shortName=a.type
+          .replace('국고채 물가연동','물가채(10Y)')
+          .replace('국고채 ','')
+          .replace('국고채','KTB');
+        const splitHtml=a.split&&a.split.includes('있음')?` <span class="split-flag">S</span>`:'';
+        let amtFlag='';
+        if(a.status==='완료'){
+          const pr=parseEok(a.planned_amount), ar=parseEok(a.group_amount||a.amount);
+          if(pr&&ar){
+            const aa=ar[0], under=aa<pr[0]-1, over=aa>pr[1]+1;
+            if(under||over){
+              const dEok=under?pr[0]-aa:aa-pr[1];
+              const diffStr=dEok>=10000?(dEok/10000).toFixed(2)+'조':Math.round(dEok).toLocaleString()+'억';
+              amtFlag=` <span class="amt-flag ${over?'over':'under'}" title="발행계획 대비 ${over?'초과':'미달'} ${diffStr}">${over?'▲':'▼'}</span>`;
+            }
+          }
+        }
+        const typeEsc=a.type.replace(/"/g,'&quot;');
+        const amtEsc=(a.amount||'').replace(/"/g,'&quot;');
+        const plannedEsc=(a.planned_amount||'').replace(/"/g,'&quot;');
+        const groupEsc=(a.group_amount||'').replace(/"/g,'&quot;');
+        const rateEsc=(a.rate||'').replace(/"/g,'&quot;');
+        const coverEsc=a.cover?String(a.cover):'';
+        const splitEsc=(a.split||'').replace(/"/g,'&quot;');
+        body+=`<div class="cal-event ${cls2}" data-type="${typeEsc}" data-date="${a.date}" data-amt="${amtEsc}" data-planned="${plannedEsc}" data-group="${groupEsc}" data-rate="${rateEsc}" data-cover="${coverEsc}" data-split="${splitEsc}" data-status="${a.status}" data-awaiting="${a.awaiting?1:''}">${esc(shortName)}${splitHtml}${amtFlag}`;
+        if(a.status==='완료'&&a.rate&&a.rate!=='TBD') {
+          const joAmt=fmtEok(a.amount);
+          body+=`<span class="rate">${esc(a.rate)}%${joAmt?' '+esc(joAmt):''}</span>`;
+        } else {
+          body+=`<span class="rate" style="color:var(--tx3)">${esc(fmtEok(a.amount))}${a.awaiting?' 결과 대기':''}</span>`;
+        }
+        body+='</div>';
+      });
+      return { cls: hasDone?'has-done':(dayAucs.length?'has-auction':''), attrs:'', body };
+    }
+  });
+
+  const tt=makeTooltip({title:'입찰 정보',vGap:220});
+  const {isMobile,openTT,closeTT}=tt;
+  const fmtTitle=s=>{const m=s.match(/^\d{4}-(\d{2})-(\d{2})$/);return m?`${+m[1]}월 ${+m[2]}일 입찰 정보`:'입찰 정보';};
+
+  function buildTT(d){
+    const isDone=d.status==='완료';
+    const cls3=isDone?'tt-done':'tt-sched';
+    let html=`<div class="${cls3}"><div class="tt-type">${esc(d.type)}</div>`;
+    html+=`<div class="tt-row"><span class="tt-lbl">입찰일</span><span class="tt-val">${esc(d.date)}</span></div>`;
+    if(d.amt){
+      const lbl=isDone?'발행규모':(d.awaiting?'발행계획':'발행예정');
+      const fmtAmt=d.amt.replace(/(\d)(?=(\d{3})+(?!\d))/g,'$1,');
+      html+=`<div class="tt-row"><span class="tt-lbl">${lbl}</span><span class="tt-val">${esc(fmtAmt)}</span></div>`;
+      const pr=parseEok(d.planned), ar=parseEok(d.group||d.amt);
+      if(isDone&&pr&&ar){
+        const aa=ar[0], under=aa<pr[0]-1, over=aa>pr[1]+1, diff=under||over;
+        const dEok=under?pr[0]-aa:(over?aa-pr[1]:0);
+        const diffStr=dEok>=10000?(dEok/10000).toFixed(2)+'조':Math.round(dEok).toLocaleString()+'억';
+        const fmtP=d.planned.replace(/(\d)(?=(\d{3})+(?!\d))/g,'$1,');
+        const col=diff?(over?'var(--up)':'var(--dn)'):'var(--tx2)';
+        const tag=diff?` (${over?'초과':'미달'} ${diffStr})`:'';
+        html+=`<div class="tt-row"><span class="tt-lbl">발행계획</span><span class="tt-val" style="color:${col};font-weight:${diff?'700':'500'}">${esc(fmtP)}${tag}</span></div>`;
+      }
+    }
+    if(d.awaiting)
+      html+=`<div class="tt-row"><span class="tt-lbl">결과</span><span class="tt-val">대기</span></div>`;
+    if(isDone&&d.rate&&d.rate!=='TBD')
+      html+=`<div class="tt-row"><span class="tt-lbl">낙찰금리</span><span class="tt-val tt-rate">${esc(d.rate)}%</span></div>`;
+    if(isDone&&d.cover)
+      html+=`<div class="tt-row"><span class="tt-lbl">응찰배율</span><span class="tt-val">${esc(d.cover)}x</span></div>`;
+    if(isDone&&d.split&&d.split!=='-')
+      html+=`<div class="tt-row"><span class="tt-lbl">스플릿</span><span class="tt-val ${d.split==='있음'?'tt-rate':''}">${esc(d.split)}</span></div>`;
+    return html+'</div>';
+  }
+
+  document.querySelectorAll('.cal-event[data-type]').forEach(el=>{
+    el.addEventListener('mouseenter',e=>{
+      if(isMobile())return;
+      openTT(buildTT(el.dataset),e.currentTarget.getBoundingClientRect());
+    });
+    el.addEventListener('mouseleave',()=>{if(!isMobile())closeTT();});
+    el.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(tt.isOpen()){closeTT();return;}
+      openTT(buildTT(el.dataset),e.currentTarget.getBoundingClientRect(),fmtTitle(el.dataset.date));
+    });
+  });
+  document.addEventListener('click',closeTT);
+
+  document.querySelectorAll('.cal-cell.has-auction,.cal-cell.has-done').forEach(cell=>{
+    cell.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(tt.isOpen()){closeTT();return;}
+      const evEls=cell.querySelectorAll('.cal-event[data-type]');
+      if(!evEls.length) return;
+      let html='';
+      evEls.forEach(ev=>{html+=buildTT(ev.dataset);});
+      openTT(html,cell.getBoundingClientRect(),fmtTitle(evEls[0].dataset.date));
+    });
+  });
+
+  (function(){
+    const TYPE_ORDER = DATA.cover_type_order;
+    const TYPE_LABEL = DATA.cover_type_label;
+    const availTypes = TYPE_ORDER.filter(t => COVER_HIST[t] && COVER_HIST[t].length > 1);
+    if(!availTypes.length) return;
+
+    let activeType = availTypes[0];
+    const btnWrap = document.getElementById('coverTypeBtns');
+    makeToggleBar(btnWrap, availTypes, activeType, t=>{ activeType=t; updateChart(); },
+                  {label:t=>(TYPE_LABEL[t] || t.replace('국고채 ',''))});
+
+    const ctx = document.getElementById('cCoverHist').getContext('2d');
+    let chart = null;
+
+    function updateChart(){
+      const rows = (COVER_HIST[activeType] || []).slice(-60);
+      const labels = rows.map(r => r.d.slice(2).replace(/-/g,'.'));
+      const covers = rows.map(r => r.c);
+      const avgs   = rows.map(r => r.a);
+      if(chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type:'bar',
+        data:{
+          labels,
+          datasets:[
+            {
+              label:'응찰배율',
+              type:'bar',
+              data:covers,
+              backgroundColor:'rgba(59,130,246,.5)',
+              borderColor:'rgba(99,160,255,.8)',
+              borderWidth:1,
+              borderRadius:3,
+              order:2,
+            },
+            {
+              label:'직전 3개년 평균',
+              type:'line',
+              data:avgs,
+              borderColor:'rgba(251,191,36,1)',
+              backgroundColor:'transparent',
+              borderWidth:2,
+              pointRadius:0,
+              pointHoverRadius:4,
+              tension:0.3,
+              order:1,
+            }
+          ]
+        },
+        options:{
+          responsive:true, maintainAspectRatio:false,
+          interaction:{mode:'index',intersect:false},
+          plugins:{
+            legend:{ display:false },
+            tooltip:{
+              callbacks:{
+                title: items => rows[items[0].dataIndex]?.d || '',
+                label: ctx => {
+                  if(ctx.datasetIndex===0) return ` 응찰배율: ${ctx.parsed.y?.toFixed(2)}x`;
+                  return ` 3Y평균: ${ctx.parsed.y?.toFixed(2)}x`;
+                },
+                afterBody: items => {
+                  const r = rows[items[0].dataIndex];
+                  return r?.r ? [`낙찰금리: ${r.r}%`] : [];
+                }
+              }
+            }
+          },
+          scales:{
+            x:{
+              grid:{color:'rgba(42,53,80,.4)'},
+              ticks:{color:'#94a3b8',font:FONT,maxRotation:45,maxTicksLimit:20}
+            },
+            y:{
+              min:0,
+              grid:{color:'rgba(42,53,80,.4)'},
+              ticks:{color:'#94a3b8',font:FONT,callback:v=>v.toFixed(1)+'x'}
+            }
+          }
+        }
+      });
+    }
+    updateChart();
+  })();
+});
+
+runSection('t7', function(){
+  const CAL=DATA.indicator_cal;
+  const calBox=document.getElementById('indCal');
+  if(!calBox) return;
+  const Y=DATA.cur_year,M=DATA.cur_month;
+  const HOLIDAYS=DATA.kr_holidays;
+  const _t=new Date();
+  const todayStr=`${_t.getFullYear()}-${String(_t.getMonth()+1).padStart(2,'0')}-${String(_t.getDate()).padStart(2,'0')}`;
+  const shortName=n=>n.replace(/\s*\([^)]*\)\s*$/,'').trim()||n;
+
+  const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const perTok=e=>e.period||'';
+  const perKr=e=>{
+    const t=perTok(e); if(!t) return '';
+    let m=t.match(/^Q([1-4])/i); if(m) return m[1]+'분기';
+    m=t.match(/^\d{4}Q([1-4])$/); if(m) return m[1]+'분기';
+    m=t.match(/^H([12])/i);      if(m) return m[1]==='1'?'상반기':'하반기';
+    m=t.match(/^(\d{4})-(\d{2})/); if(m) return (+m[2])+'월';
+    const mn=MON[t.slice(0,3).toLowerCase()]; if(mn) return mn+'월';
+    m=t.match(/^(\d{4})$/); if(m) return t+'년';
+    return '';
+  };
+  const isYoY=e=>/YoY/.test(e.name||'');
+  const XF={yoy:'YoY',qoq:'QoQ',mom:'MoM',hoh:'HoH'};
+  const xform=e=>{ const m=(e.name||'').match(/(YoY|QoQ|MoM|HoH)/i); return m?XF[m[1].toLowerCase()]:''; };
+  const stageOf=()=>'';
+
+  renderMonthGrid({ year:Y, month:M, holidays:HOLIDAYS, container:calBox,
+    cell:(c)=>{
+      const dayEv=CAL.filter(e=>e.date===c.dateStr);
+      let body='';
+      dayEv.forEach(e=>{
+        const tm=e.time?`<span class="ind-time">${esc(e.time)}</span> `:'';
+        const pk=perKr(e); const pkHtml=pk?`<span class="ind-per">${esc(pk)}</span>`:'';
+        const xf=xform(e); const xfHtml=xf?`<span class="ind-xf">${esc(xf)}</span>`:'';
+        const st=stageOf(e); const stHtml=st?`<span class="ind-stage${st==='확정'?' fix':''}">${st}</span>`:'';
+        const cellAv=e.actual?`<span class="ind-actual">${esc(e.actual)}</span>`:'';
+        body+=`<div class="cal-event ind${e.tracked?'':' aux'}">${tm}${esc(shortName(e.name))}${pkHtml}${xfHtml}${stHtml}${cellAv}</div>`;
+      });
+      return { cls: dayEv.length?('has-ind'+(dayEv.every(e=>!e.tracked)?' aux-only':'')):'', attrs:` data-date="${c.dateStr}"`, body };
+    }
+  });
+
+  const MS=86400000, base=new Date(todayStr+'T00:00:00');
+  const ddOf=ds=>Math.round((new Date(ds+'T00:00:00')-base)/MS);
+  const feed=CAL.filter(e=>{ const dd=ddOf(e.date); return dd>0?dd<=3:(e.actual||dd===0); })
+    .sort((a,b)=> a.date<b.date?1 : a.date>b.date?-1 : ((a.time||'')<(b.time||'')?1:-1))
+    .slice(0,40);
+  const upEl=document.getElementById('indUpcoming');
+  if(upEl){
+    if(!feed.length){
+      upEl.innerHTML='<div class="ind-up-empty">표시할 발표가 없습니다.</div>';
+    } else {
+      upEl.innerHTML=feed.map(e=>{
+        const dd=ddOf(e.date);
+        const md=e.date.slice(5).replace('-','.');
+        const status=e.actual ? '<span class="up-done">발표</span>'
+                   : dd<=0 ? '<span class="up-dd soon">D-DAY</span>'
+                   : `<span class="up-dd ${dd<=3?'soon':''}">D-${dd}</span>`;
+        const pk=perKr(e); const st=stageOf(e); const xf=xform(e);
+        const per=pk?` · ${esc(pk)}${isYoY(e)?'(전년동월)':''} 기준`:'';
+        const xfHtml=xf?` <span class="up-xf">${esc(xf)}</span>`:'';
+        const stHtml=st?` <span class="up-stage${st==='확정'?' fix':''}">${st}</span>`:'';
+        const tm=e.time?` ${esc(e.time)}`:'';
+        let vals='';
+        if(e.actual){
+          const pv=e.prev?`<span class="pv">${esc(e.prev)}</span><span class="arr">▶</span>`:'';
+          vals=`<div class="av-line">${pv}<span class="av">${esc(e.actual)}</span></div>`;
+        } else {
+          if(e.forecast) vals+=`<div><span class="lbl">예상 </span><span class="fc">${esc(e.forecast)}</span></div>`;
+          if(e.prev)     vals+=`<div><span class="lbl">이전 </span><span class="pv">${esc(e.prev)}</span></div>`;
+        }
+        return `<div class="ind-up-row ${e.tracked?'tracked':''}${e.actual?' done':''}">`+
+          `<div class="ind-up-dday"><div class="up-md">${md}</div>${status}</div>`+
+          `<div class="ind-up-main"><div class="ind-up-name">${esc(e.name)}${xfHtml}${stHtml}</div>`+
+          `<div class="ind-up-sub">${[tm.trim(), per.replace(/^ · /,'')].filter(Boolean).join(' · ')}</div></div>`+
+          `<div class="ind-up-vals">${vals}</div></div>`;
+      }).join('');
+    }
+  }
+
+  const tt=makeTooltip({vGap:240});
+  const {openTT,closeTT}=tt;
+  function buildDay(evs){
+    return evs.map(e=>{
+      const cls=e.tracked?'tt-sched':'tt-done';
+      const st=stageOf(e); const pk=perKr(e); const xf=xform(e);
+      let h=`<div class="${cls}"><div class="tt-type">${esc(e.name)}${xf?` <span class="tt-xf">${esc(xf)}</span>`:''}${st?` <span class="tt-stage${st==='확정'?' fix':''}">${st}</span>`:''}</div>`;
+      if(pk)         h+=`<div class="tt-row"><span class="tt-lbl">대상기간</span><span class="tt-val tt-per">${esc(pk)}${isYoY(e)?' · 전년동월 대비':''}</span></div>`;
+      h+=`<div class="tt-row"><span class="tt-lbl">발표일</span><span class="tt-val">${esc(e.date)}${e.time?' '+esc(e.time):''}</span></div>`;
+      if(e.actual)   h+=`<div class="tt-row"><span class="tt-lbl">실제</span><span class="tt-val"><span class="tt-actual">${esc(e.actual)}</span></span></div>`;
+      if(e.forecast) h+=`<div class="tt-row"><span class="tt-lbl">시장예상</span><span class="tt-val tt-rate">${esc(e.forecast)}</span></div>`;
+      if(e.prev)     h+=`<div class="tt-row"><span class="tt-lbl">이전</span><span class="tt-val">${esc(e.prev)}</span></div>`;
+      return h+'</div>';
+    }).join('');
+  }
+  calBox.querySelectorAll('.cal-cell.has-ind').forEach(cell=>{
+    cell.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(tt.isOpen()){closeTT();return;}
+      const ds=cell.dataset.date, evs=CAL.filter(x=>x.date===ds);
+      if(!evs.length) return;
+      const m=ds.match(/^\d{4}-(\d{2})-(\d{2})$/);
+      openTT(buildDay(evs),cell.getBoundingClientRect(),m?`${+m[1]}월 ${+m[2]}일 발표 예정`:'발표 예정');
+    });
+  });
+  document.addEventListener('click',closeTT);
+});
+
+runSection('t5', function(){
+  const MACRO_GLOBAL = DATA.macro_global;
+  const fmtDateYM = (d, freq) => {
+    if(!d) return d;
+    const m = d.match(/^\d{4}Q(\d)/);
+    if(m) return d.slice(2,4)+'.'+m[1]+'Q';
+    const dm = d.match(/^\d{4}-(\d{2})-(\d{2})$/);
+    if(dm && !freq) return dm[1]+'.'+dm[2];
+    if(/^\d{4}-/.test(d)) return d.slice(2,4)+'.'+d.slice(5,7);
+    return d;
+  };
+  const GLOBAL_IDX_NAMES = new Set(['S&P 500','다우존스','나스닥','닛케이225','항셍지수','유로스탁스50','DAX','FTSE 100']);
+  const GLOBAL_MACRO_NAMES = new Set(['일본 기준금리(BOJ)','ECB 기준금리','BOE 기준금리','RBA 기준금리',
+    'VIX','달러인덱스(DXY)',
+    'WTI 원유($/bbl)','Brent 유가($/bbl)','금(Gold, $/oz)','비트코인($)','돈육($/cwt)','옥수수($/bu)','밀($/bu)',
+    '독일 10Y','프랑스 10Y','이탈리아 10Y','영국 10Y','일본 10Y','호주 10Y']);
+  const idxItems         = MACRO_GLOBAL.filter(m=>GLOBAL_IDX_NAMES.has(m.name));
+  const globalMacroItems = MACRO_GLOBAL.filter(m=>GLOBAL_MACRO_NAMES.has(m.name));
+  const macroItems       = MACRO_GLOBAL.filter(m=>!GLOBAL_IDX_NAMES.has(m.name)&&!GLOBAL_MACRO_NAMES.has(m.name));
+
+  const GLOBAL_MACRO_ORDER = ['ECB 기준금리','BOE 기준금리','RBA 기준금리','일본 기준금리(BOJ)',
+    '독일 10Y','프랑스 10Y','이탈리아 10Y','영국 10Y','일본 10Y','호주 10Y',
+    'VIX','달러인덱스(DXY)',
+    'WTI 원유($/bbl)','Brent 유가($/bbl)','금(Gold, $/oz)','비트코인($)','돈육($/cwt)','옥수수($/bu)','밀($/bu)'];
+  const sortedGlobalMacro = [...globalMacroItems].sort((a,b)=>{
+    const ai=GLOBAL_MACRO_ORDER.indexOf(a.name), bi=GLOBAL_MACRO_ORDER.indexOf(b.name);
+    if(ai<0&&bi<0) return 0; if(ai<0) return 1; if(bi<0) return -1;
+    return ai-bi;
+  });
+
+  const US_ORDER = ['미국 기준금리(상단)','미국 기준금리(하단)','미국채 2Y','미국채 10Y','미국채 30Y',
+    '미국 CPI(YoY)','미국 PCE(YoY)','미국 PPI(YoY)',
+    '미국 실업률','비농업취업자(NFP)','미국 소매판매(YoY)','미국 실질GDP(QoQ)','소비자신뢰(UMich)','M2 통화량'];
+  const sortedMacro = [...macroItems].sort((a,b)=>{
+    const ai=US_ORDER.indexOf(a.name), bi=US_ORDER.indexOf(b.name);
+    if(ai<0&&bi<0) return 0; if(ai<0) return 1; if(bi<0) return -1;
+    return ai-bi;
+  });
+
+  const macroByName = Object.fromEntries(macroItems.map(m=>[m.name, m]));
+  const parsePct = s => { const v=parseFloat(String(s).replace('%','')); return isFinite(v)?v:null; };
+  const parseBp  = s => { const m=String(s||'').match(/([+\-]?\d+(?:\.\d+)?)bp/); return m?parseFloat(m[1]):null; };
+  const mkSpreadRow = (label, aName, bName) => {
+    const a=macroByName[aName], b=macroByName[bName];
+    if(!a||!b) return null;
+    const av=parsePct(a.value), bv=parsePct(b.value);
+    if(av==null||bv==null) return null;
+    const sp=(av-bv)*100;
+    const ca=parseBp(a.note), cb=parseBp(b.note);
+    let note='';
+    if(ca!=null&&cb!=null){ const d=ca-cb; note = Math.abs(d)>=0.05 ? `${d>=0?'+':''}${d.toFixed(1)}bp` : '0.0bp'; }
+    const date=(a.date>=b.date)?a.date:b.date;
+    return {name:label, value:`${sp.toFixed(1)}bp`, date, note};
+  };
+  const usSpreadRows = [
+    mkSpreadRow('미국채 10Y-2Y 스프레드','미국채 10Y','미국채 2Y'),
+    mkSpreadRow('미국채 30Y-10Y 스프레드','미국채 30Y','미국채 10Y'),
+    mkSpreadRow('미국채 30Y-2Y 스프레드','미국채 30Y','미국채 2Y'),
+  ].filter(Boolean);
+  if(usSpreadRows.length){
+    const i30=sortedMacro.findIndex(m=>m.name==='미국채 30Y');
+    if(i30>=0) sortedMacro.splice(i30+1, 0, ...usSpreadRows);
+    else sortedMacro.push(...usSpreadRows);
+  }
+
+  const renderRows = (items, el, empty, colorNote=false) => {
+    if(!el) return;
+    el.innerHTML = items.length
+      ? items.map(m=>{
+          const nv  = m.note || '';
+          const nc  = colorNote && nv.startsWith('+') ? 'ps' : colorNote && nv.startsWith('-') ? 'ng' : '';
+          const ns  = nc ? '' : 'style="color:var(--tx3)"';
+          const sd  = m.stale ? ` <span class="stale-dot" title="${esc(m.date||'')} 기준값 · 원소스 갱신 지연"></span>` : '';
+          return `<tr>
+            <td class="tc">${esc(m.name)}</td>
+            <td class="nm sp">${esc(m.value)}${sd}</td>
+            <td class="tc" style="color:var(--tx3);font-size:10px">${esc(fmtDateYM(m.date, m.freq))}</td>
+            <td class="tc ${nc}" ${ns}>${esc(nv)}</td>
+          </tr>`;
+        }).join('')
+      : `<tr><td colspan="4" style="text-align:center;color:var(--tx3);padding:16px">${empty}</td></tr>`;
+  };
+
+  renderRows(sortedMacro,      document.getElementById('usMacroRows'),    '데이터 없음', true);
+  renderRows(sortedGlobalMacro, document.getElementById('globalMacroRows'), '데이터 없음', true);
+
+  const idxEl = document.getElementById('globalIdxRows');
+  if(idxEl) {
+    if(idxItems.length) {
+      idxEl.innerHTML = idxItems.map(m=>{
+        const raw  = m.chg || m.note || '';
+        const chg  = /^[+\-\d]/.test(raw) ? raw : '-';
+        const chgM = m.chg_m || '-';
+        const chgY = m.chg_ytd || '-';
+        const cls  = v => { const n=parseFloat(v); return (v==='-'||!isFinite(n)||n===0) ? '' : (n<0?'ng':'ps'); };
+        return `<tr>
+          <td class="tc sp">${esc(m.name)}</td>
+          <td class="nm sp">${esc(m.value)}</td>
+          <td class="nm ${cls(chg)}">${esc(chg)}</td>
+          <td class="nm ${cls(chgM)}">${esc(chgM)}</td>
+          <td class="nm ${cls(chgY)}">${esc(chgY)}</td>
+        </tr>`;
+      }).join('');
+    } else {
+      idxEl.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--tx3);padding:16px">데이터 없음</td></tr>';
+    }
+  }
+
+  const US_TSY_TS = DATA.us_tsy_ts;
+  if(US_TSY_TS.length){
+    const usSp = (W,a,b) => W.map(r=>(r[a]!=null&&r[b]!=null) ? +((r[a]-r[b])*100).toFixed(1) : null);
+    function drawUs102(from, key){
+      const W=winTs(US_TSY_TS, from), lbl=W.map(r=>r.date), sp=usSp(W,'10Y','2Y');
+      mkChart('cUsSpread102','line',lbl,[
+        {label:'10Y-2Y(bp)', data:sp, borderColor:CC.ac, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        periodAvgDS(sp, key, CC.ac),
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+      hpSlot('us102', sp, key);
+    }
+    function drawUs3010(from, key){
+      const W=winTs(US_TSY_TS, from), lbl=W.map(r=>r.date), sp=usSp(W,'30Y','10Y');
+      mkChart('cUsSpread3010','line',lbl,[
+        {label:'30Y-10Y(bp)', data:sp, borderColor:CC.pu, borderWidth:2, pointRadius:0,fill:false,tension:.3},
+        periodAvgDS(sp, key, CC.pu),
+      ], baseOpts('bp', v=>v.toFixed(0)+'bp'));
+      hpSlot('us3010', sp, key);
+    }
+    attachRange('cUsSpread102', drawUs102, US_TSY_TS[0].date);
+    attachRange('cUsSpread3010', drawUs3010, US_TSY_TS[0].date);
+  }
+});
+
+
+runSection('', function(){
+  const box=document.getElementById('mktSummary'); if(!box) return;
+  const CURVE_BP=0.5, CREDIT_BP=0.2, FX_WON=0.5;
+  const arrow=bp=> bp>0?'▲':(bp<0?'▼':'·');
+  const cls  =bp=> bp>0?'mk-up':(bp<0?'mk-dn':'');
+  const segs=[];
+
+  const d3=chgV(TS_KTB,'3Y',1), d10=chgV(TS_KTB,'10Y',1);
+  if(d3!=null && d10!=null){
+    const b3=+(d3*100).toFixed(1), b10=+(d10*100).toFixed(1), cd=b10-b3;
+    const curve=cd>CURVE_BP?'스티프닝':(cd<-CURVE_BP?'플래트닝':'패럴');
+    segs.push(`<span class="mk-seg"><span class="mk-k">국고</span>`+
+      `<span class="mk-v">3Y <span class="${cls(b3)}">${arrow(b3)}${Math.abs(b3).toFixed(1)}bp</span></span>`+
+      `<span class="mk-v">10Y <span class="${cls(b10)}">${arrow(b10)}${Math.abs(b10).toFixed(1)}bp</span></span>`+
+      `<span class="mk-tag">${curve}</span></span>`);
+  }
+  const crDs=['bk_3Y','yej_3Y','caa_3Y'].map(k=>{
+    const c=latestN(TS_CREDIT_SP,k,0), p=latestN(TS_CREDIT_SP,k,1);
+    return (c!=null&&p!=null)?(c-p):null; }).filter(v=>v!=null);
+  if(crDs.length){
+    const avg=+(crDs.reduce((a,b)=>a+b,0)/crDs.length).toFixed(1);
+    const tag=avg>CREDIT_BP?'확대':(avg<-CREDIT_BP?'축소':'보합');
+    segs.push(`<span class="mk-seg"><span class="mk-k">크레딧</span>`+
+      `<span class="mk-v ${cls(avg)}">${avg>0?'+':''}${avg.toFixed(1)}bp</span>`+
+      `<span class="mk-tag">${tag}</span></span>`);
+  }
+  const _uf=fxEod(TS_FX);
+  const uCur=_uf.cur ?? FX_SPOT?.usdkrw ?? FX_ALT?.usdkrw ?? null;
+  const uPrev=_uf.prev;
+  if(uCur!=null && uPrev!=null){
+    const dw=+(uCur-uPrev).toFixed(1);
+    const tag=dw<-FX_WON?'원화 강세':(dw>FX_WON?'원화 약세':'보합');
+    segs.push(`<span class="mk-seg"><span class="mk-k">USD/KRW</span>`+
+      `<span class="mk-v">${uCur.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})}</span>`+
+      `<span class="mk-v ${cls(dw)}">${arrow(dw)}${Math.abs(dw).toFixed(1)}원</span>`+
+      `<span class="mk-tag">${tag}</span></span>`);
+  }
+  if(!segs.length){ box.style.display='none'; return; }
+  box.innerHTML=segs.join('<span class="mk-sep"></span>')+`<span class="mk-asof">기준 ${DATA_DATE}</span>`;
+});
+
+runSection('', function(){
+  const SRC={credit:HIST_POS_CREDIT, spread:HP_LIVE};
+  const hpTT=makeTooltip({title:'역사적 위치',vGap:210});
+  const openHp=el=>{ const hp=(SRC[el.dataset.hpsrc]||{})[el.dataset.hpk]; if(!hp) return;
+    const sig=el.dataset.hpsrc==='credit'?crSigTipHtml(el.dataset.hpk):'';
+    hpTT.openTT(hpTipHtml(el.dataset.hpn||'',hp)+sig, el.getBoundingClientRect(), (el.dataset.hpn||'')+' 역사적 위치'); };
+  document.querySelectorAll('[data-hpk]').forEach(el=>{
+    el.addEventListener('mouseenter',e=>{ if(!hpTT.isMobile()) openHp(e.currentTarget); });
+    el.addEventListener('mouseleave',()=>{ if(!hpTT.isMobile()) hpTT.closeTT(); });
+    el.addEventListener('click',e=>{ e.stopPropagation(); if(hpTT.isOpen()){hpTT.closeTT();return;} openHp(e.currentTarget); });
+  });
+  document.addEventListener('click',hpTT.closeTT);
+});
+
+}
+
+(function(){
+  function applyStickyOffsets(){
+    document.querySelectorAll('table').forEach(table=>{
+      const col1Els = table.querySelectorAll('.sc1');
+      if(!col1Els.length) return;
+      const col0 = table.querySelector('thead .sc0') || table.querySelector('tbody .sc0');
+      if(!col0) return;
+      const w = col0.getBoundingClientRect().width;
+      if(w>0) col1Els.forEach(el=>el.style.left=w+'px');
+    });
+  }
+  applyStickyOffsets();
+  window.addEventListener('resize', applyStickyOffsets);
+  window.__applySticky = applyStickyOffsets;
+})();
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  const activate=()=>{
+    document.querySelectorAll('.tab,.tp').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(el=>el.setAttribute('aria-selected','false'));
+    tab.classList.add('active');
+    tab.setAttribute('aria-selected','true');
+    document.getElementById(tab.dataset.tab).classList.add('active');
+    window.scrollTo({top:0,behavior:'instant'});
+    if(window.__applySticky) window.__applySticky();
+  };
+  tab.addEventListener('click',activate);
+  tab.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); activate(); } });
+});
+
+(function(){
+  const st=document.getElementById('loadStatus');
+  function fail(msg){
+    if(st){ st.innerHTML='<div class="load-err">⚠ '+msg+'</div>'; }
+    if(window.console) console.error('[dash] '+msg);
+  }
+  if(typeof Chart==='undefined'){
+    fail('차트 라이브러리를 불러오지 못했습니다. 네트워크(CDN 접근)를 확인해 주세요.');
+    return;
+  }
+  fetch('dash_data.json?v=20261225130411')
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+    .then(function(txt){
+      let DATA;
+      try{ DATA=JSON.parse(txt); }
+      catch(e){ fail('데이터 파일이 손상되었습니다. 잠시 후 새로고침하거나 배포 상태를 확인해 주세요.'); if(window.console) console.error(e); return; }
+      try{ initDashboard(DATA); if(st) st.remove(); }
+      catch(e){ fail('데이터 렌더 중 오류가 발생했습니다. 새로고침해 주세요.'); if(window.console) console.error(e); }
+    })
+    .catch(function(e){
+      fail('데이터를 불러오지 못했습니다. 네트워크를 확인하고 잠시 후 새로고침해 주세요.');
+    });
+})();
+</script>
+</body>
+</html>
